@@ -140,6 +140,8 @@ def first_break(bars, H, L):
 def check(a, now, fired):
     out = []
     weekend = now.astimezone(NY).weekday() >= 5
+    if weekend:  # 週末不交易，也不發提醒
+        return out
     bias_txt = "偏多" if a["bias"] > 0 else "偏空"
 
     def setup(key, label, H, L, bars):
@@ -253,8 +255,39 @@ def main():
     print(f"{tw(now)} 掃描完成，新提醒 {len(new)} 則")
 
 
+def commit():
+    import subprocess as sp
+    run = lambda *a: sp.run(a, capture_output=True, text=True)
+    run("git", "add", "-A", STATE, ALERTS)
+    if run("git", "diff", "--cached", "--quiet").returncode == 0:
+        return
+    run("git", "commit", "-q", "-m", "掃描紀錄更新")
+    for _ in range(3):
+        if run("git", "pull", "--rebase", "-q").returncode == 0 and run("git", "push", "-q").returncode == 0:
+            return
+        __import__("time").sleep(5)
+
+
+def loop(hours):
+    """連續運行：每根 5 分鐘 K 線收盤後 20 秒掃描一次，直到時間用完。"""
+    import time
+    end = time.time() + hours * 3600
+    while time.time() < end:
+        try:
+            main()
+            commit()
+        except Exception as e:
+            print("本輪失敗:", e, file=sys.stderr)
+        nxt = (time.time() // 300 + 1) * 300 + 20
+        if nxt > end:
+            break
+        time.sleep(max(5, nxt - time.time()))
+
+
 if __name__ == "__main__":
-    if "--test" in sys.argv:
+    if "--loop" in sys.argv:
+        loop(float(sys.argv[sys.argv.index("--loop") + 1]))
+    elif "--test" in sys.argv:
         send("✅ 掃描器測試訊息：推播設定成功。之後條件成立時會在這裡通知你。", title="✅ 測試成功", urgent=True)
     else:
         main()

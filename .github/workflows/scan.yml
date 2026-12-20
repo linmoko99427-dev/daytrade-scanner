@@ -1,23 +1,30 @@
 name: 掃描
+# 一次連續運行約 5 小時 40 分（每 5 分鐘掃描一次），結束前自動啟動下一輪。
+# 每小時的排程是備援：若連續運行中斷，下一個整點附近會重新啟動。
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: scan
   cancel-in-progress: false
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 掃描行情
+      - name: 設定 git
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: 連續掃描
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -25,12 +32,12 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           ACCOUNT_USD: ${{ vars.ACCOUNT_USD }}
           RISK_PCT: ${{ vars.RISK_PCT }}
-        run: python3 scanner.py
-      - name: 儲存提醒紀錄
+        run: python3 scanner.py --loop 5.65
+      - name: 啟動下一輪
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "scanner-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A state.json docs/alerts.json 2>/dev/null || true
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "掃描紀錄更新" -q
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/scan.yml/dispatches" \
+            -d '{"ref":"main"}'
