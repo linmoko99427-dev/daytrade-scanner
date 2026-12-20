@@ -1,4 +1,4 @@
-name: 測試 Telegram
+name: 測試推播
 on:
   workflow_dispatch:
 jobs:
@@ -10,4 +10,6 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: python3 scanner.py --test

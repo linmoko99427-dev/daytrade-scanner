@@ -11,6 +11,7 @@ UTC, NY, TW = dt.timezone.utc, ZoneInfo("America/New_York"), ZoneInfo("Asia/Taip
 ACCOUNT = float(os.environ.get("ACCOUNT_USD") or 10000)
 RISK = float(os.environ.get("RISK_PCT") or 0.5) / 100
 BOARD = "https://claude.ai/artifact/BEa8zQzkajTT6viKGWDwtX"
+PAGE = "https://linmoko99427-dev.github.io/daytrade-scanner/"
 STATE, ALERTS = "state.json", "docs/alerts.json"
 KZ = [("亞洲盤", 1200, 1440), ("倫敦盤", 120, 300), ("紐約早盤", 420, 600), ("倫敦收盤", 600, 720), ("紐約午後", 810, 960)]
 
@@ -52,17 +53,40 @@ def tw(t):
     return t.astimezone(TW).strftime("%m/%d %H:%M")
 
 
-def send(text):
+def send(text, title="日內盯盤", urgent=False):
+    """依設定推播到 Telegram、Bark（iPhone）、ntfy；可同時設定多個。"""
+    plain = __import__("re").sub(r"<[^>]+>", "", html.unescape(text))
+    sent = False
     tok, chat = os.environ.get("TELEGRAM_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-    if not tok or not chat:
-        print("（未設定 Telegram，只印出）\n" + text)
-        return
-    data = urllib.parse.urlencode({"chat_id": chat, "text": text, "parse_mode": "HTML",
-                                   "disable_web_page_preview": "true"}).encode()
-    try:
-        urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage", data=data, timeout=20).read()
-    except Exception as e:
-        print("Telegram 傳送失敗:", type(e).__name__, file=sys.stderr)
+    if tok and chat:
+        sent = True
+        data = urllib.parse.urlencode({"chat_id": chat, "text": text, "parse_mode": "HTML",
+                                       "disable_web_page_preview": "true"}).encode()
+        try:
+            urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage", data=data, timeout=20).read()
+        except Exception as e:
+            print("Telegram 傳送失敗:", type(e).__name__, file=sys.stderr)
+    bark = os.environ.get("BARK_KEY")
+    if bark:
+        sent = True
+        body = json.dumps({"title": title, "body": plain, "group": "日內盯盤", "url": PAGE or BOARD,
+                           "level": "timeSensitive" if urgent else "active", "sound": "alarm" if urgent else "bell"}).encode()
+        try:
+            req = urllib.request.Request(f"https://api.day.app/{bark}", data=body, headers={"Content-Type": "application/json; charset=utf-8"})
+            urllib.request.urlopen(req, timeout=20).read()
+        except Exception as e:
+            print("Bark 傳送失敗:", type(e).__name__, file=sys.stderr)
+    topic = os.environ.get("NTFY_TOPIC")
+    if topic:
+        sent = True
+        body = json.dumps({"topic": topic, "title": title, "message": plain, "priority": 5 if urgent else 3,
+                           "click": PAGE or BOARD}).encode()
+        try:
+            urllib.request.urlopen(urllib.request.Request("https://ntfy.sh", data=body, headers={"Content-Type": "application/json"}), timeout=20).read()
+        except Exception as e:
+            print("ntfy 傳送失敗:", type(e).__name__, file=sys.stderr)
+    if not sent:
+        print("（未設定任何推播，只印出）\n" + plain)
 
 
 def size_line(entry, stop):
@@ -202,7 +226,8 @@ def main():
             print(n, "失敗:", e, file=sys.stderr)
     for x in new:
         icon = "🟢" if x["kind"] == "go" else "🟡"
-        send(f"{icon} <b>{html.escape(x['title'])}</b>\n{html.escape(x['body'])}\n\n盤勢板：{BOARD}")
+        send(f"{icon} <b>{html.escape(x['title'])}</b>\n{html.escape(x['body'])}\n\n盤勢板：{BOARD}",
+             title=f"{icon} {x['title']}", urgent=x["kind"] == "go")
         alerts.insert(0, dict(time=now.isoformat(), bar=tw(x["t"]), kind=x["kind"], title=x["title"], body=x["body"]))
     # 盤前摘要：台灣 08:00 與 20:00 之後各一次（週一到週五）
     twn = now.astimezone(TW)
@@ -210,7 +235,7 @@ def main():
         key = f"S{twn:%Y%m%d}{hh}"
         if twn.weekday() < 5 and hh <= twn.hour < hh + 2 and key not in fired and res:
             fired[key] = now.isoformat()
-            send(summary(res, now, label))
+            send(summary(res, now, label), title=label)
     # 只保留 10 天內的紀錄
     cutoff = (now - dt.timedelta(days=10)).isoformat()
     old = dict(fired)
@@ -228,6 +253,6 @@ def main():
 
 if __name__ == "__main__":
     if "--test" in sys.argv:
-        send("✅ 掃描器測試訊息：Telegram 設定成功。之後條件成立時會在這裡通知你。")
+        send("✅ 掃描器測試訊息：推播設定成功。之後條件成立時會在這裡通知你。", title="✅ 測試成功", urgent=True)
     else:
         main()
