@@ -66,7 +66,9 @@ def send(text, title="日內盯盤", urgent=False):
             urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage", data=data, timeout=20).read()
         except Exception as e:
             print("Telegram 傳送失敗:", type(e).__name__, file=sys.stderr)
-    bark = os.environ.get("BARK_KEY")
+    bark = (os.environ.get("BARK_KEY") or "").strip()
+    if bark.startswith("http"):  # 貼了完整網址也可以：取出 api.day.app/ 後面的 key
+        bark = bark.split("api.day.app/", 1)[-1].strip("/").split("/")[0]
     if bark:
         sent = True
         body = json.dumps({"title": title, "body": plain, "group": "日內盯盤", "url": PAGE or BOARD,
