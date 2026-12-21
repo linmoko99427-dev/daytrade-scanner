@@ -166,6 +166,7 @@ def analyze(now=None):
     D = fetch("D", 220); H4 = fetch("H4", 400); H1 = fetch("H1", 500); M15 = fetch("M15", 400); M5 = fetch("M5", 300)
     done = lambda x: x[x.done] if "done" in x else x
     Dd, H4d, H1d, M15d = done(D), done(H4), done(H1), done(M15)
+    Dd = Dd[Dd.index.dayofweek < 5]  # 週日只有幾小時的小 K 線，不當成一天（前日高低才正確）
     price = float(M5.c.iloc[-1])
     st = {k: structure(v) for k, v in (("D", Dd.iloc[-120:]), ("H4", H4d.iloc[-200:]), ("H1", H1d.iloc[-200:]), ("M15", M15d.iloc[-200:]))}
     A = {"D": atr(Dd), "H4": atr(H4d), "H1": atr(H1d), "M15": atr(M15d), "M5": atr(done(M5))}
