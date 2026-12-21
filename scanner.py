@@ -72,7 +72,7 @@ def send(text, title="日內盯盤", urgent=False):
     if bark:
         sent = True
         body = json.dumps({"title": title, "body": plain, "group": "日內盯盤", "url": PAGE or BOARD,
-                           "level": "timeSensitive" if urgent else "active", "sound": "alarm" if urgent else "bell"}).encode()
+                           "level": "active", "sound": "bell"}).encode()
         try:
             req = urllib.request.Request(f"https://api.day.app/{bark}", data=body, headers={"Content-Type": "application/json; charset=utf-8"})
             urllib.request.urlopen(req, timeout=20).read()
