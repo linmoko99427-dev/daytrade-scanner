@@ -1,59 +1,38 @@
-"""日內交易掃描器：每 5 分鐘由 GitHub Actions 執行。
-偵測 BTC、ETH、SOL、黃金(PAXG) 的型態 A（亞洲區間順勢突破）、型態 B（紐約開盤區間順勢突破）、
-killzone 內掃前日高低後收回；條件成立就推播到 Telegram。另在台灣 08:00、20:00 後送出盤前摘要。
-環境變數：TELEGRAM_TOKEN、TELEGRAM_CHAT_ID（GitHub Secrets），ACCOUNT_USD、RISK_PCT（GitHub Variables，可省略）。"""
-import json, os, sys, html, urllib.request, urllib.parse, datetime as dt
-from zoneinfo import ZoneInfo
+"""黃金日內掃描器（每 5 分鐘）：
+1) 讀取 Claude 盤前計畫（docs/plan.json），只盯計畫裡的價位；沒有計畫時只盯系統高分價位。
+2) 價格到位並出現確認時，推播完整的進出場建議。
+3) 追蹤每一筆建議的結果（停損、目標一、目標二、保本、時間出場），寫進紀錄。"""
+import os, sys, json, html, time, datetime as dt, urllib.request, urllib.parse
+import engine
 
-BASE = "https://data-api.binance.vision/api/v3/klines"
-SYMS = {"BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT", "黃金": "PAXGUSDT"}
-UTC, NY, TW = dt.timezone.utc, ZoneInfo("America/New_York"), ZoneInfo("Asia/Taipei")
-ACCOUNT = float(os.environ.get("ACCOUNT_USD") or 10000)
-RISK = float(os.environ.get("RISK_PCT") or 0.5) / 100
-BOARD = "https://claude.ai/artifact/BEa8zQzkajTT6viKGWDwtX"
-PAGE = "https://linmoko99427-dev.github.io/daytrade-scanner/"
-STATE, ALERTS = "state.json", "docs/alerts.json"
-KZ = [("亞洲盤", 1200, 1440), ("倫敦盤", 120, 300), ("紐約早盤", 420, 600), ("倫敦收盤", 600, 720), ("紐約午後", 810, 960)]
-
-
-def get(url):
-    with urllib.request.urlopen(url, timeout=20) as r:
-        return json.load(r)
+UTC, TW = engine.UTC, engine.TW
+ROOT = os.path.dirname(os.path.abspath(__file__))
+STATE = os.path.join(ROOT, "state.json")
+DOCS = os.path.join(ROOT, "docs")
+PLAN = os.path.join(DOCS, "plan.json")
+SNAP = os.path.join(DOCS, "state.json")
+ALERTS = os.path.join(DOCS, "alerts.json")
+JOURNAL = os.path.join(DOCS, "journal.json")
+PAGE = os.environ.get("PAGE_URL", "https://linmoko99427-dev.github.io/daytrade-scanner/")
+BOARD = PAGE
+ACCOUNT = float(os.environ.get("ACCOUNT_USD") or 5000)
+RISK = float(os.environ.get("RISK_PCT") or 0.5)
 
 
-def kl(sym, iv, limit):
-    return [dict(t=dt.datetime.fromtimestamp(x[0] / 1000, UTC), o=float(x[1]), h=float(x[2]), l=float(x[3]),
-                 c=float(x[4]), v=float(x[5])) for x in get(f"{BASE}?symbol={sym}&interval={iv}&limit={limit}")]
+def load(p, d):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return d
 
 
-def ema(vals, n):
-    k, e = 2 / (n + 1), vals[0]
-    for v in vals[1:]:
-        e = v * k + e * (1 - k)
-    return e
+def save(p, x):
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(x, f, ensure_ascii=False, indent=1, default=str)
 
 
-def fmt(x):
-    if x is None:
-        return "-"
-    return f"{x:,.1f}" if x >= 1000 else (f"{x:,.2f}" if x >= 10 else f"{x:,.4f}")
-
-
-def ny_min(t):
-    n = t.astimezone(NY)
-    return n.hour * 60 + n.minute
-
-
-def killzones(t):
-    m = ny_min(t)
-    return [z[0] for z in KZ if z[1] <= m < z[2]]
-
-
-def tw(t):
-    return t.astimezone(TW).strftime("%m/%d %H:%M")
-
-
-def send(text, title="日內盯盤", urgent=False):
+def send(text, title="黃金盯盤", urgent=False):
     """依設定推播到 Telegram、Bark（iPhone）、ntfy；可同時設定多個。"""
     plain = __import__("re").sub(r"<[^>]+>", "", html.unescape(text))
     sent = False
@@ -67,11 +46,11 @@ def send(text, title="日內盯盤", urgent=False):
         except Exception as e:
             print("Telegram 傳送失敗:", type(e).__name__, file=sys.stderr)
     bark = (os.environ.get("BARK_KEY") or "").strip()
-    if bark.startswith("http"):  # 貼了完整網址也可以：取出 api.day.app/ 後面的 key
+    if bark.startswith("http"):
         bark = bark.split("api.day.app/", 1)[-1].strip("/").split("/")[0]
     if bark:
         sent = True
-        body = json.dumps({"title": title, "body": plain, "group": "日內盯盤", "url": PAGE or BOARD,
+        body = json.dumps({"title": title, "body": plain, "group": "黃金盯盤", "url": PAGE,
                            "level": "active", "sound": "bell"}).encode()
         try:
             req = urllib.request.Request(f"https://api.day.app/{bark}", data=body, headers={"Content-Type": "application/json; charset=utf-8"})
@@ -81,8 +60,7 @@ def send(text, title="日內盯盤", urgent=False):
     topic = os.environ.get("NTFY_TOPIC")
     if topic:
         sent = True
-        body = json.dumps({"topic": topic, "title": title, "message": plain, "priority": 5 if urgent else 3,
-                           "click": PAGE or BOARD}).encode()
+        body = json.dumps({"topic": topic, "title": title, "message": plain, "priority": 5 if urgent else 3, "click": PAGE}).encode()
         try:
             urllib.request.urlopen(urllib.request.Request("https://ntfy.sh", data=body, headers={"Content-Type": "application/json"}), timeout=20).read()
         except Exception as e:
@@ -91,193 +69,300 @@ def send(text, title="日內盯盤", urgent=False):
         print("（未設定任何推播，只印出）\n" + plain)
 
 
-def size_line(entry, stop):
-    dist = abs(entry - stop)
-    if not dist:
-        return ""
-    usd = ACCOUNT * RISK
-    qty = usd / dist
-    notional = qty * entry
-    return (f"部位（帳戶 {ACCOUNT:,.0f}、風險 {RISK*100:.2f}%）：最多虧 {usd:,.0f} USD，"
-            f"數量 {qty:.4g}，名目 {notional:,.0f} USD，約 {notional/ACCOUNT:.1f} 倍")
+def market_open(now):
+    """黃金休市：紐約週五 17:00 到週日 18:00，以及每天 17:00–18:00"""
+    n = engine.ny_hour(now)
+    wd, h = n.weekday(), n.hour
+    if wd == 5: return False
+    if wd == 4 and h >= 17: return False
+    if wd == 6 and h < 18: return False
+    if h == 17: return False
+    return True
 
 
-def analyse(name, sym, now):
-    d = kl(sym, "1d", 60)
-    m5 = kl(sym, "5m", 600)
-    m5 = [b for b in m5 if b["t"] + dt.timedelta(minutes=5) <= now]  # 只用已收盤 K 線
-    closed = d[:-1]
-    e20 = ema([x["c"] for x in closed], 20)
-    bias = 1 if closed[-1]["c"] > e20 else -1
-    today = now.date()
-    tb = [b for b in m5 if b["t"].date() == today]
-    asia = [b for b in tb if b["t"].hour < 6]
-    vw = None
-    if tb:
-        vv = sum(b["v"] for b in tb)
-        vw = sum((b["h"] + b["l"] + b["c"]) / 3 * b["v"] for b in tb) / vv if vv else None
-    nyd = now.astimezone(NY).date()
-    s0 = dt.datetime.combine(nyd, dt.time(9, 30), NY).astimezone(UTC)
-    s1, s2 = s0 + dt.timedelta(minutes=30), s0 + dt.timedelta(hours=3, minutes=30)
-    orb = [b for b in m5 if s0 <= b["t"] < s1]
-    return dict(name=name, sym=sym, price=m5[-1]["c"], e20=e20, bias=bias, pdh=closed[-1]["h"], pdl=closed[-1]["l"],
-                vwap=vw, tb=tb, m5=m5, today=str(today), nyd=str(nyd), s1=s1, s2=s2,
-                asiaH=max(b["h"] for b in asia) if len(asia) >= 60 else None,
-                asiaL=min(b["l"] for b in asia) if len(asia) >= 60 else None,
-                orbH=max(b["h"] for b in orb) if len(orb) == 6 else None,
-                orbL=min(b["l"] for b in orb) if len(orb) == 6 else None)
+def tw(t):
+    return t.astimezone(TW).strftime("%m/%d %H:%M")
 
 
-def first_break(bars, H, L):
-    for b in bars:
-        if b["c"] > H:
-            return b, 1
-        if b["c"] < L:
-            return b, -1
-    return None, 0
+def push_alert(st, a):
+    al = load(ALERTS, [])
+    al.insert(0, a)
+    save(ALERTS, al[:100])
 
 
-def check(a, now, fired):
+def watch_list(a, plan, now):
+    """要盯的價位：有效的盤前計畫優先；沒有計畫時，只用系統評分 6 分以上的價位"""
     out = []
-    weekend = now.astimezone(NY).weekday() >= 5
-    if weekend:  # 週末不交易，也不發提醒
-        return out
-    bias_txt = "偏多" if a["bias"] > 0 else "偏空"
+    if plan and plan.get("valid_until") and dt.datetime.fromisoformat(plan["valid_until"]) > now:
+        for i, z in enumerate(plan.get("zones", [])):
+            if not z.get("active", True):
+                continue
+            # 對照系統評分
+            sc = None
+            for s in a["zones"]:
+                if s["lo"] - 0.3 * a["atr"]["H1"] <= z["hi"] and s["hi"] + 0.3 * a["atr"]["H1"] >= z["lo"]:
+                    sc = max(sc or 0, s["score"])
+            out.append({"id": f"P{plan.get('id','')}-{i}", "lo": float(z["lo"]), "hi": float(z["hi"]), "side": z["side"],
+                        "src": "計畫", "note": z.get("note", ""), "confirm": z.get("confirm", ""),
+                        "score": sc, "tp": z.get("tp", [])})
+        return out, True
+    for s in a["zones"]:
+        if s["score"] >= 6 and s["dist_atr"] <= 3:
+            out.append({"id": f"S{s['side']}{s['mid']:.0f}", "lo": s["lo"], "hi": s["hi"], "side": s["side"], "src": "系統",
+                        "note": "、".join(k for k, v in s["checks"].items() if v), "confirm": "", "score": s["score"], "tp": []})
+    return out, False
 
-    def setup(key, label, H, L, bars):
-        if H is None or key in fired:
-            return
-        b, side = first_break(bars, H, L)
-        if not b:
-            return
-        fired[key] = now.isoformat()
-        stop = L if side > 0 else H
-        entry = b["c"]
-        risk = abs(entry - stop)
-        target = entry + side * 3 * risk
-        drift = side * (a["price"] - entry) / risk if risk else 0
-        dir_txt = "做多" if side > 0 else "做空"
-        if side != a["bias"]:
-            out.append(dict(kind="info", title=f"{a['name']} {label}：逆勢突破，不做",
-                            body=f"往{'上' if side > 0 else '下'}突破，但日線{bias_txt}；可能是假突破，留意收回。", t=b["t"]))
-            return
-        if not 0.0015 <= risk / entry <= 0.03:
-            out.append(dict(kind="info", title=f"{a['name']} {label}{dir_txt}：停損 {risk/entry*100:.2f}% 超出範圍，不做",
-                            body="回測只採用停損距離 0.15%–3% 的訊號；區間太窄容易被雜訊洗掉，太寬則報酬比不划算。", t=b["t"]))
-            return
-        if weekend:
-            out.append(dict(kind="info", title=f"{a['name']} {label}{dir_txt}：週末，手冊建議不做",
-                            body=f"進場 {fmt(entry)} 停損 {fmt(stop)} 目標 {fmt(target)}", t=b["t"]))
-            return
-        warn = "\n⚠️ 價格已離進場價超過 0.5R，不追，等回測。" if drift > 0.5 else ""
-        out.append(dict(kind="go", title=f"{a['name']} {label}　{dir_txt}",
-                        body=(f"觸發 K 線 {tw(b['t'])}（台灣）收盤 {fmt(entry)}，現價 {fmt(a['price'])}\n"
-                              f"進場 {fmt(entry)}｜停損 {fmt(stop)}（{risk/entry*100:.2f}%）｜目標 3R {fmt(target)}\n"
-                              f"{size_line(entry, stop)}\n日線{bias_txt}，順勢。下單前先過主觀檢查。{warn}"),
-                        t=b["t"], entry=entry, stop=stop, target=target))
 
-    # 型態 A：UTC 06–11 突破亞洲區間
-    setup("A" + a["today"] + a["name"], "型態 A（亞洲區間）", a["asiaH"], a["asiaL"],
-          [b for b in a["tb"] if 6 <= b["t"].hour < 11])
-    # 型態 B：紐約 10:00–13:00 突破開盤區間
-    setup("B" + a["nyd"] + a["name"], "型態 B（紐約開盤區間）", a["orbH"], a["orbL"],
-          [b for b in a["m5"] if a["s1"] <= b["t"] < a["s2"]])
-    # 掃前日高低後收回（killzone 內、最近 30 分鐘）
-    recent = [] if weekend else [b for b in a["tb"] if b["t"] >= now - dt.timedelta(minutes=35) and killzones(b["t"])]
-    for b in recent:
-        if b["h"] > a["pdh"] > b["c"] and ("SH" + a["today"] + a["name"]) not in fired:
-            fired["SH" + a["today"] + a["name"]] = now.isoformat()
-            out.append(dict(kind="info", title=f"{a['name']} 掃過前日高點後收回",
-                            body=f"前日高 {fmt(a['pdh'])}，K 線 {tw(b['t'])} 收 {fmt(b['c'])}。日線{bias_txt}"
-                                 + ("，可留意轉弱的空單機會。" if a["bias"] < 0 else "，逆日線方向，只觀察。"), t=b["t"]))
-        if b["l"] < a["pdl"] < b["c"] and ("SL" + a["today"] + a["name"]) not in fired:
-            fired["SL" + a["today"] + a["name"]] = now.isoformat()
-            out.append(dict(kind="info", title=f"{a['name']} 掃過前日低點後收回",
-                            body=f"前日低 {fmt(a['pdl'])}，K 線 {tw(b['t'])} 收 {fmt(b['c'])}。日線{bias_txt}"
-                                 + ("，可留意轉強的多單機會。" if a["bias"] > 0 else "，逆日線方向，只觀察。"), t=b["t"]))
+def targets(a, side, entry, risk, plan_tp):
+    """目標：計畫指定的優先；否則找反方向的價位（新鮮價位、前日高低、1 小時結構點、4 小時區間邊）"""
+    s = 1 if side == "買" else -1
+    cands = [float(x) for x in plan_tp]
+    if not cands:
+        for z in a["zones"]:
+            if (z["mid"] - entry) * s > 0:
+                cands.append(z["lo"] if s == 1 else z["hi"])
+        for k in ("pdh", "pdl"):
+            cands.append(a[k])
+        st = a["structure"]["H1"]
+        cands += [x for x in (st["A"], st["V"]) if x]
+        cands += a["h4range"]
+    cands = sorted({round(c, 2) for c in cands if (c - entry) * s > 0.3 * risk}, key=lambda c: abs(c - entry))
+    first = cands[0] if cands else None
+    tp1 = next((c for c in cands if abs(c - entry) >= 1.5 * risk), entry + s * 2 * risk)
+    tp2 = next((c for c in cands if abs(c - entry) >= abs(tp1 - entry) + 1.0 * risk), entry + s * max(3.5 * risk, abs(tp1 - entry) + 1.5 * risk))
+    return first, round(tp1, 2), round(tp2, 2)
+
+
+def news_block(a, now, before=45, after=30):
+    for n in a["news"]:
+        t = dt.datetime.fromisoformat(n["t"])
+        m = (t - now).total_seconds() / 60
+        if -after <= m <= before:
+            return n, m
+    return None, None
+
+
+def next_news(a, now):
+    fut = [n for n in a["news"] if dt.datetime.fromisoformat(n["t"]) > now]
+    return fut[0] if fut else None
+
+
+def size_text(entry, stop):
+    risk_usd = ACCOUNT * RISK / 100
+    oz = risk_usd / abs(entry - stop)
+    return f"每筆風險 {RISK}% = {risk_usd:.0f} 美元 → 約 {oz:.1f} 盎司（{oz/100:.2f} 手，1 手 = 100 盎司）"
+
+
+def check_triggers(a, st, watch, now, M5):
+    """在最後一根已收盤的 5 分鐘 K 線上，檢查每個價位：接近、確認、跌破"""
+    bars = M5[M5.done] if "done" in M5 else M5
+    last = bars.iloc[-1]; recent = bars.iloc[-6:]
+    aM15, aH1 = a["atr"]["M15"], a["atr"]["H1"]
+    today = now.astimezone(TW).strftime("%Y%m%d")
+    fired = st.setdefault("fired", {})
+    out = []
+    lost_today = any(t["result"] in ("停損",) and t["day"] == today for t in st.get("closed", []))
+    for z in watch:
+        s = 1 if z["side"] == "買" else -1
+        edge = z["hi"] if s == 1 else z["lo"]   # 先碰到的那一邊
+        far = z["lo"] if s == 1 else z["hi"]
+        key = z["id"] + today
+        if fired.get(key + "broken"):
+            continue
+        # 跌破（買）/ 突破（賣）：收盤越過價位遠端 0.3 倍 1 小時 ATR → 價位失效
+        if (last.c - far) * s < -0.3 * aH1:
+            if fired.get(key + "touch") and not fired.get(key + "broken"):
+                out.append(("info", z, f"🔴 {z['side']}方價位 {z['lo']:.1f}–{z['hi']:.1f} 已被收盤{'跌破' if s==1 else '突破'}，取消這個價位。"))
+            fired[key + "broken"] = now.isoformat()
+            continue
+        # 接近提醒
+        dist = (last.c - edge) * s
+        if 0 < dist <= 0.5 * aH1 and not fired.get(key + "near") and not fired.get(key + "touch"):
+            fired[key + "near"] = now.isoformat()
+            out.append(("near", z, None))
+        touched = (recent.l.min() <= edge) if s == 1 else (recent.h.max() >= edge)
+        if touched and not fired.get(key + "touch"):
+            fired[key + "touch"] = now.isoformat()
+        # 確認：碰到價位後，這根 5 分鐘 K 線收在價位之外（影線收回），且是同方向 K 線
+        if touched and not fired.get(key + "go"):
+            ref = (z["lo"] + z["hi"]) / 2 if z["hi"] - z["lo"] > 0 else edge
+            ok = (last.c - ref) * s > 0 and (last.c - last.o) * s > 0
+            if ok:
+                ext = recent.l.min() if s == 1 else recent.h.max()
+                stop = ext - s * 0.15 * aM15
+                entry = float(last.c)
+                risk = abs(entry - stop)
+                if risk < 0.5 * aM15:
+                    stop = entry - s * 0.5 * aM15; risk = abs(entry - stop)
+                first, tp1, tp2 = targets(a, z["side"], entry, risk, z.get("tp", []))
+                reason = None
+                if risk > 1.5 * aH1:
+                    reason = f"停損距離 {risk:.1f} 太大（超過 1.5 倍 1 小時 ATR）"
+                elif first is not None and abs(first - entry) < 1.2 * risk:
+                    reason = f"前方 {first:.1f} 就有反向價位，空間不到 1.2R"
+                nb, m = news_block(a, now)
+                if nb:
+                    reason = f"{'即將公布' if m > 0 else '剛公布'} {nb['title']}（{nb['tw']}），新聞前後不進場"
+                if lost_today:
+                    reason = "今天已經停損一筆，依紀律停手"
+                fired[key + "go"] = now.isoformat()
+                if reason:
+                    out.append(("skip", z, f"⚪ {z['side']}方價位 {z['lo']:.1f}–{z['hi']:.1f} 出現確認，但不做：{reason}。"))
+                else:
+                    out.append(("go", z, dict(side=z["side"], entry=round(entry, 2), stop=round(stop, 2), tp1=tp1, tp2=tp2,
+                                             risk=round(risk, 2), ext=round(float(ext), 2))))
     return out
 
 
-def summary(res, now, label):
-    lines = [f"<b>{label}</b>　{tw(now)}（台灣）"]
-    for a in res:
-        lines.append(f"\n<b>{html.escape(a['name'])}</b> {fmt(a['price'])}　日線{'偏多' if a['bias'] > 0 else '偏空'}（EMA20 {fmt(a['e20'])}）"
-                     f"\n前日高 {fmt(a['pdh'])}／低 {fmt(a['pdl'])}　VWAP {fmt(a['vwap'])}"
-                     + (f"\n亞洲區間 {fmt(a['asiaL'])}–{fmt(a['asiaH'])}" if a["asiaH"] else "")
-                     + (f"\n紐約開盤區間 {fmt(a['orbL'])}–{fmt(a['orbH'])}" if a["orbH"] else ""))
-    lines.append(f"\n詳細劇本：{BOARD}")
+def track(st, now, M5):
+    """追蹤進行中的建議：依 5 分鐘高低點判斷先碰停損還是目標"""
+    bars = M5[M5.done] if "done" in M5 else M5
+    msgs = []
+    still = []
+    for t in st.get("open", []):
+        s = 1 if t["side"] == "買" else -1
+        t0 = dt.datetime.fromisoformat(t["t"])
+        seg = bars[bars.index > t0]
+        if t.get("checked"):
+            seg = seg[seg.index > dt.datetime.fromisoformat(t["checked"])]
+        done = None
+        for ts, b in seg.iterrows():
+            lo, hi = b.l, b.h
+            adv = (t["stop"] - lo) if s == 1 else (hi - t["stop"])
+            if (lo <= t["stop"]) if s == 1 else (hi >= t["stop"]):
+                done = ("保本" if t.get("tp1_hit") else "停損", t["stop"], ts); break
+            if not t.get("tp1_hit") and ((hi >= t["tp1"]) if s == 1 else (lo <= t["tp1"])):
+                t["tp1_hit"] = ts.isoformat(); t["stop"] = t["entry"]
+                msgs.append(f"🎯 目標一到價 {t['tp1']}：先平一半，停損移到進場價 {t['entry']}（保本）。")
+            if t.get("tp1_hit") and ((hi >= t["tp2"]) if s == 1 else (lo <= t["tp2"])):
+                done = ("目標二", t["tp2"], ts); break
+            t["checked"] = ts.isoformat()
+        # 時間出場：紐約 16:45 或新聞前
+        ny = engine.ny_hour(now)
+        if not done and ny.hour == 16 and ny.minute >= 45:
+            done = ("時間出場", float(bars.c.iloc[-1]), bars.index[-1])
+        if done:
+            res, px, ts = done
+            r_part = (abs(t["tp1"] - t["entry"]) / t["risk"]) * 0.5 if t.get("tp1_hit") else 0
+            r_rest = ((px - t["entry"]) * s / t["risk"]) * (0.5 if t.get("tp1_hit") else 1)
+            R = round(r_part + r_rest, 2)
+            t.update(result=res, exit=round(px, 2), exit_t=ts.isoformat(), R=R)
+            st.setdefault("closed", []).append(t)
+            j = load(JOURNAL, []); j.insert(0, t); save(JOURNAL, j[:500])
+            msgs.append(f"{'✅' if R > 0 else ('➖' if R == 0 else '❌')} 黃金{t['side']}單結束：{res} {px:.2f}，結果 {R:+.2f}R。")
+        else:
+            still.append(t)
+    st["open"] = still
+    st["closed"] = st.get("closed", [])[-50:]
+    return msgs
+
+
+def plan_notice(st, plan):
+    if not plan or plan.get("id") == st.get("plan_notified"):
+        return None
+    st["plan_notified"] = plan.get("id")
+    lines = [f"🧭 <b>{html.escape(plan.get('title','盤前計畫'))}</b>", html.escape(plan.get("headline", ""))]
+    for z in plan.get("zones", []):
+        lines.append(f"• {z['side']} {float(z['lo']):.1f}–{float(z['hi']):.1f}：{html.escape(z.get('note',''))}")
+    if plan.get("no_trade"):
+        lines.append("不做：" + html.escape(plan["no_trade"]))
     return "\n".join(lines)
 
 
-def main():
-    now = dt.datetime.fromisoformat(os.environ["SCAN_NOW"]) if os.environ.get("SCAN_NOW") else dt.datetime.now(UTC)
-    try:
-        state = json.load(open(STATE))
-    except Exception:
-        state = {}
-    fired = state.get("fired", {})
-    try:
-        alerts = json.load(open(ALERTS))
-    except Exception:
-        alerts = []
-    res, new = [], []
-    for n, s in SYMS.items():
-        try:
-            a = analyse(n, s, now)
-            res.append(a)
-            new += check(a, now, fired)
-        except Exception as e:
-            print(n, "失敗:", e, file=sys.stderr)
-    for x in new:
-        icon = "🟢" if x["kind"] == "go" else "🟡"
-        send(f"{icon} <b>{html.escape(x['title'])}</b>\n{html.escape(x['body'])}\n\n盤勢板：{BOARD}",
-             title=f"{icon} {x['title']}", urgent=x["kind"] == "go")
-        alerts.insert(0, dict(time=now.isoformat(), bar=tw(x["t"]), kind=x["kind"], title=x["title"], body=x["body"]))
-    # 盤前摘要：台灣 08:00 與 20:00 之後各一次（週一到週五）
-    twn = now.astimezone(TW)
-    for hh, label in [(8, "亞洲盤前摘要"), (20, "紐約盤前摘要")]:
-        key = f"S{twn:%Y%m%d}{hh}"
-        if twn.weekday() < 5 and hh <= twn.hour < hh + 2 and key not in fired and res:
-            fired[key] = now.isoformat()
-            send(summary(res, now, label), title=label)
-    # 只保留 10 天內的紀錄
-    cutoff = (now - dt.timedelta(days=10)).isoformat()
-    old = dict(fired)
-    try:
-        old = json.load(open(STATE)).get("fired", {})
-    except Exception:
-        old = {}
-    state = {"fired": {k: v for k, v in fired.items() if v >= cutoff}, "last_run": now.isoformat()}
-    if new or state["fired"] != old:
-        json.dump(state, open(STATE, "w"), ensure_ascii=False, indent=1)
-        os.makedirs("docs", exist_ok=True)
-        json.dump(alerts[:100], open(ALERTS, "w"), ensure_ascii=False, indent=1)
-    print(f"{tw(now)} 掃描完成，新提醒 {len(new)} 則")
+def main(now=None):
+    now = now or dt.datetime.now(UTC)
+    st = load(STATE, {})
+    plan = load(PLAN, None)
+    if not market_open(now):
+        print(tw(now), "休市"); return st, None
+    a = engine.analyze(now)
+    M5 = a.pop("_frames")["M5"]
+    watch, has_plan = watch_list(a, plan, now)
+    msgs = track(st, now, M5)
+    pn = plan_notice(st, plan) if has_plan else None
+    if pn:
+        send(pn, title="盤前計畫")
+    for kind, z, info in check_triggers(a, st, watch, now, M5):
+        q = "A" if (z["src"] == "計畫" and (z["score"] or 0) >= 5) else "B"
+        head = f"黃金 {z['lo']:.1f}–{z['hi']:.1f}（{z['src']}價位{'' if z['score'] is None else f'，評分 {z['score']}/7'}）"
+        if kind == "near":
+            txt = f"🟡 價格接近{z['side']}方價位 {head}\n現價 {a['price']:.2f}，準備等確認，先不要掛單追。\n{html.escape(z['note'])}"
+            send(txt, title="接近價位")
+            push_alert(st, dict(t=now.isoformat(), tw=tw(now), kind="near", title=f"接近{z['side']}方價位", body=txt))
+        elif kind in ("skip", "info"):
+            send(info, title="價位更新")
+            push_alert(st, dict(t=now.isoformat(), tw=tw(now), kind=kind, title="價位更新", body=info))
+        else:
+            g = info; s = 1 if g["side"] == "買" else -1
+            nn = next_news(a, now)
+            lines = [
+                f"🟢 <b>黃金 {'做多' if s==1 else '做空'}（品質 {q}）</b>",
+                f"價位：{head}",
+                f"進場：市價 {g['entry']:.2f}（或掛 {z['hi'] if s==1 else z['lo']:.2f} 等回測）",
+                f"停損：{g['stop']:.2f}（{'低點' if s==1 else '高點'} {g['ext']:.2f} 外，距離 {g['risk']:.2f}）",
+                f"目標一：{g['tp1']:.2f}（{abs(g['tp1']-g['entry'])/g['risk']:.1f}R）→ 平一半，停損移到進場價",
+                f"目標二：{g['tp2']:.2f}（{abs(g['tp2']-g['entry'])/g['risk']:.1f}R）",
+                f"出場紀律：紐約 16:45 前未結束就平倉" + (f"；{nn['tw']} {html.escape(nn['title'])} 前 10 分鐘出場或保本" if nn else ""),
+                size_text(g["entry"], g["stop"]),
+                f"理由：{html.escape(z['note'] or '')}",
+                f"價格已離進場價超過 0.5R 就不要追。",
+            ]
+            txt = "\n".join(lines)
+            send(txt, title=f"黃金{'做多' if s==1 else '做空'}機會", urgent=True)
+            today = now.astimezone(TW).strftime("%Y%m%d")
+            st.setdefault("open", []).append(dict(id=z["id"], t=now.isoformat(), tw=tw(now), day=today, q=q, src=z["src"], **g))
+            push_alert(st, dict(t=now.isoformat(), tw=tw(now), kind="go", title=f"黃金{'做多' if s==1 else '做空'}（{q}）", body=txt))
+    for m in msgs:
+        send(m, title="持倉更新")
+        push_alert(st, dict(t=now.isoformat(), tw=tw(now), kind="trade", title="持倉更新", body=m))
+    # 清理舊紀錄
+    cut = (now - dt.timedelta(days=5)).isoformat()
+    st["fired"] = {k: v for k, v in st.get("fired", {}).items() if v > cut}
+    save(STATE, st)
+    snap = {k: v for k, v in a.items()}
+    snap.update(watch=watch, plan_active=has_plan, open=st.get("open", []), updated=now.isoformat())
+    save(SNAP, snap)
+    print(tw(now), a["src"], a["price"], "盯", len(watch), "個價位", "計畫" if has_plan else "系統")
+    return st, a
 
 
-def commit():
+def charts(now=None):
+    import charts as C
+    C.render(DOCS)
+
+
+def commit(paths, msg="掃描紀錄更新"):
     import subprocess as sp
-    run = lambda *a: sp.run(a, capture_output=True, text=True)
-    run("git", "add", "-A", STATE, ALERTS)
+    run = lambda *a: sp.run(a, capture_output=True, text=True, cwd=ROOT)
+    run("git", "add", "-A", *paths)
     if run("git", "diff", "--cached", "--quiet").returncode == 0:
         return
-    run("git", "commit", "-q", "-m", "掃描紀錄更新")
+    run("git", "commit", "-q", "-m", msg)
     for _ in range(3):
-        if run("git", "pull", "--rebase", "-q").returncode == 0 and run("git", "push", "-q").returncode == 0:
+        if run("git", "pull", "--rebase", "-q", "-X", "theirs").returncode == 0 and run("git", "push", "-q").returncode == 0:
             return
-        __import__("time").sleep(5)
+        time.sleep(5)
 
 
 def loop(hours):
-    """連續運行：每根 5 分鐘 K 線收盤後 20 秒掃描一次，直到時間用完。"""
-    import time
+    import subprocess as sp
     end = time.time() + hours * 3600
+    last_pub = 0; last_chart = 0
     while time.time() < end:
         try:
-            main()
-            commit()
+            sp.run(["git", "pull", "--rebase", "-q", "-X", "theirs"], cwd=ROOT, capture_output=True)  # 取得最新盤前計畫
+            alerts_before = len(load(ALERTS, []))
+            st, a = main()
+            event = len(load(ALERTS, [])) != alerts_before
+            if a and time.time() - last_chart > 1800:
+                try:
+                    charts(); last_chart = time.time()
+                except Exception as e:
+                    print("畫圖失敗:", e, file=sys.stderr)
+            if event or time.time() - last_pub > 900:
+                commit([STATE, SNAP, ALERTS, JOURNAL, os.path.join(DOCS, "charts")]); last_pub = time.time()
         except Exception as e:
-            print("本輪失敗:", e, file=sys.stderr)
+            print("本輪失敗:", repr(e), file=sys.stderr)
         nxt = (time.time() // 300 + 1) * 300 + 20
         if nxt > end:
             break
@@ -285,9 +370,11 @@ def loop(hours):
 
 
 if __name__ == "__main__":
-    if "--loop" in sys.argv:
+    if "--test" in sys.argv:
+        send("✅ 測試成功：黃金掃描器的推播設定正常。", title="測試推播")
+    elif "--loop" in sys.argv:
         loop(float(sys.argv[sys.argv.index("--loop") + 1]))
-    elif "--test" in sys.argv:
-        send("✅ 掃描器測試訊息：推播設定成功。之後條件成立時會在這裡通知你。", title="✅ 測試成功", urgent=True)
+    elif "--charts" in sys.argv:
+        charts()
     else:
         main()

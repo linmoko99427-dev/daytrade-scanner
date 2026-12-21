@@ -1,4 +1,4 @@
-name: 掃描
+name: 黃金掃描
 # 一次連續運行約 5 小時 40 分（每 5 分鐘掃描一次），結束前自動啟動下一輪。
 # 每小時的排程是備援：若連續運行中斷，下一個整點附近會重新啟動。
 on:
@@ -20,6 +20,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 安裝套件與中文字型
+        run: |
+          pip install -q pandas numpy matplotlib
+          sudo apt-get install -y -qq fonts-noto-cjk >/dev/null 2>&1 || true
       - name: 設定 git
         run: |
           git config user.name "scanner-bot"
@@ -30,6 +34,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           BARK_KEY: ${{ secrets.BARK_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          OANDA_TOKEN: ${{ secrets.OANDA_TOKEN }}
           ACCOUNT_USD: ${{ vars.ACCOUNT_USD }}
           RISK_PCT: ${{ vars.RISK_PCT }}
         run: python3 scanner.py --loop 5.65

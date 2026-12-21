@@ -23,3 +23,10 @@
 
 ## 加到 iPhone 主畫面
 用 Safari 打開網頁 → 下方分享按鈕 → 「加入主畫面」。
+
+## 黃金版（2026/12 起）
+- `engine.py`：多週期結構、SNR 關鍵價位、擁塞區、評分、美元數據行事曆。
+- `scanner.py`：每 5 分鐘只盯盤前計畫（`docs/plan.json`）裡的價位，出現確認就推播完整進出場建議，並自動追蹤結果（`docs/journal.json`）。
+- `charts.py`：多週期 K 線圖（`docs/charts/`），供盤前分析與手機網頁使用。
+- `docs/playbook.md`：盤前主觀分析的交易手冊。
+- 行情：GitHub Secrets 設定 `OANDA_TOKEN`（OANDA 模擬帳戶的 API 金鑰）後使用 OANDA XAU/USD；沒有設定時暫用幣安 PAXG。

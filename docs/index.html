@@ -3,109 +3,117 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>日內盯盤</title>
+<title>黃金盯盤</title>
 <meta name="theme-color" content="#1d2bd8">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="盯盤">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6070,#9ea1b5);--line:light-dark(#dfe1e8,#262a40);--acc:#1d2bd8;--soft:light-dark(#f2f3f8,#151829);--up:light-dark(#0b7a4b,#4fd19a);--dn:light-dark(#b3261e,#ff8a80);--warn:light-dark(#8a5a00,#f5c26b)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6070,#9ea1b5);--line:light-dark(#dfe1e8,#262a40);--acc:#1d2bd8;--soft:light-dark(#f2f3f8,#181b2c);--up:light-dark(#0b7a55,#3ecf97);--dn:light-dark(#c0362c,#ff7a6e);--warn:light-dark(#9a6400,#f0b74a)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Noto Sans TC",system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 header{background:var(--acc);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
-h1{margin:0;font-size:26px}
-.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:14px}
-.row a{color:#fff}
-.kz span{background:rgba(255,255,255,.15);padding:3px 9px;border-radius:99px;font-size:13px}
-.kz span.on{background:#fff;color:#1d2bd8;font-weight:700}
+h1{margin:0;font-size:24px}
+.sub{font-size:13px;opacity:.9;margin-top:4px}
+.big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+nav button{flex-shrink:0;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:99px;padding:6px 14px;font-size:15px;white-space:nowrap}
+nav button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 main{padding:12px 14px;display:grid;gap:12px;max-width:760px;margin:0 auto}
+section{display:none;gap:12px}section.on{display:grid}
 .card{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.top b{font-size:20px}.px{font-size:19px;font-variant-numeric:tabular-nums}
-.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;background:var(--soft);margin-top:4px}
+.card h3{margin:0 0 6px;font-size:17px}
+.mute{color:var(--mute);font-size:14px}
 .up{color:var(--up)}.dn{color:var(--dn)}.warn{color:var(--warn)}
-.lv{display:grid;grid-template-columns:1fr auto 1fr auto;gap:2px 8px;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}
-.lv span:nth-child(odd){color:var(--mute)}
-.st{font-size:14px;margin-top:8px;padding:7px 9px;background:var(--soft);border-radius:8px}
-h2{font-size:19px;margin:8px 0 0}
-.al{border-left:5px solid var(--acc);background:var(--soft);border-radius:0 10px 10px 0;padding:10px 12px;white-space:pre-line;font-size:15px}
-.al.go{border-color:var(--up)}.al.info{border-color:var(--warn)}
-.al b{display:block;font-size:16px}
-.mute{color:var(--mute);font-size:13px}
-.health{font-size:14px;padding:9px 12px;border-radius:10px;background:var(--soft)}
-@media(min-width:620px){main{grid-template-columns:1fr 1fr}main>.full{grid-column:1/-1}}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;background:var(--soft);margin:2px 4px 2px 0}
+.zone{border-left:4px solid var(--line);padding:6px 10px;margin:8px 0;background:var(--soft);border-radius:6px}
+.zone.buy{border-color:var(--up)}.zone.sell{border-color:var(--dn)}
+.grid{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px;font-variant-numeric:tabular-nums}
+.grid span:nth-child(odd){color:var(--mute)}
+img{width:100%;border-radius:8px;border:1px solid var(--line)}
+.tabs2{display:flex;gap:6px;margin-bottom:8px}
+.tabs2 button{flex:1;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:6px}
+.tabs2 button.on{background:var(--ink);color:var(--bg)}
+.al{border-bottom:1px solid var(--line);padding:8px 0;white-space:pre-wrap;font-size:15px}
+.al:last-child{border:0}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}
+details summary{cursor:pointer;font-weight:600}
+.md h2{font-size:17px;margin:14px 0 4px}.md p,.md li{font-size:15px}.md table{font-size:13px}
 </style>
 </head>
 <body>
 <header>
-<h1>日內盯盤</h1>
-<div class="row"><span id="clock">--:--</span>·<a href="https://claude.ai/artifact/BEa8zQzkajTT6viKGWDwtX">盤勢板（Claude 分析）</a></div>
-<div class="row kz" id="kz"></div>
+  <h1>黃金盯盤</h1>
+  <div class="big" id="px">—</div>
+  <div class="sub" id="meta">載入中…</div>
 </header>
+<nav>
+  <button data-s="plan" class="on">今日計畫</button>
+  <button data-s="watch">盯盤價位</button>
+  <button data-s="chart">圖表</button>
+  <button data-s="alerts">提醒</button>
+  <button data-s="journal">紀錄</button>
+  <button data-s="book">手冊</button>
+</nav>
 <main>
-<div class="health full" id="health">檢查掃描器狀態中…</div>
-<div class="full mute" id="src">行情讀取中…</div>
-<div id="cards" style="display:contents"></div>
-<h2 class="full">最近提醒</h2>
-<div class="full" id="alerts" style="display:grid;gap:8px"><p class="mute">讀取中…</p></div>
-<p class="full mute">提醒由雲端掃描器每 5 分鐘檢查一次，透過 Telegram 推播。型態 A、B 回測只是接近打平，請搭配盤勢板的主觀檢查與風控（每筆 0.5%、單日 -1.5% 停手）。</p>
+<section id="plan" class="on"></section>
+<section id="watch"></section>
+<section id="chart">
+  <div class="card">
+    <div class="tabs2"><button data-tf="D">日線</button><button data-tf="H4" class="on">4 小時</button><button data-tf="H1">1 小時</button><button data-tf="M15">15 分</button></div>
+    <img id="img" alt="黃金 K 線圖">
+    <div class="mute" id="imgt"></div>
+  </div>
+</section>
+<section id="alerts"></section>
+<section id="journal"></section>
+<section id="book"><div class="card md" id="md">載入中…</div></section>
 </main>
 <script>
-{
-const $=id=>document.getElementById(id);
-const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const fmt=v=>v==null||!isFinite(v)?"-":(v>=1000?v.toLocaleString("en-US",{maximumFractionDigits:1}):v.toLocaleString("en-US",{maximumFractionDigits:v<10?4:2}));
-const nyp=d=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour12:false,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).formatToParts(d).map(x=>[x.type,x.value]));return {date:p.year+"-"+p.month+"-"+p.day,min:(+p.hour%24)*60+(+p.minute)}};
-const twt=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false});
-const twf=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
-const KZ=[["亞洲盤",1200,1440],["倫敦盤",120,300],["紐約早盤",420,600],["倫敦收盤",600,720],["紐約午後",810,960]];
-function clock(){const now=new Date(),m=nyp(now).min;$("clock").textContent="台灣 "+twf.format(now);
- $("kz").replaceChildren(...KZ.map(z=>el("span",m>=z[1]&&m<z[2]?"on":"",z[0]+" "+twt.format(new Date(now-(m-z[1])*6e4))+"–"+twt.format(new Date(now-(m-z[2])*6e4)))))}
-clock();setInterval(clock,30000);
-
-const SY=[{k:"BTC",s:"BTCUSDT"},{k:"ETH",s:"ETHUSDT"},{k:"SOL",s:"SOLUSDT"},{k:"黃金",s:"XAUUSDT",fut:1,alt:"PAXGUSDT"}];
-const HOSTS={spot:["https://api.binance.com/api/v3/klines","https://data-api.binance.vision/api/v3/klines"],fut:["https://fapi.binance.com/fapi/v1/klines"]};
-const kc=x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]});
-async function kl(x,iv,lim){const tries=x.fut?[[HOSTS.fut[0],x.s],[HOSTS.spot[0],x.alt],[HOSTS.spot[1],x.alt]]:HOSTS.spot.map(h=>[h,x.s]);
- for(const [h,s] of tries){try{const r=await fetch(`${h}?symbol=${s}&interval=${iv}&limit=${lim}`);if(r.ok){x.used=s;return (await r.json()).map(kc)}}catch(e){}}throw new Error("行情無法讀取")}
-const utcDay=t=>new Date(t).toISOString().slice(0,10);
-async function one(x){const [d,m]=await Promise.all([kl(x,"1d",60),kl(x,"5m",600)]);const now=Date.now();const m5=m.filter(b=>b.t+3e5<=now);
- const closed=d.slice(0,-1);let e=closed[0].c;closed.slice(1).forEach(b=>e=b.c*2/21+e*(1-2/21));const bias=closed.at(-1).c>e?1:-1;
- const today=utcDay(now);const tb=m5.filter(b=>utcDay(b.t)===today);const asia=tb.filter(b=>new Date(b.t).getUTCHours()<6);
- let pv=0,vv=0;tb.forEach(b=>{pv+=(b.h+b.l+b.c)/3*b.v;vv+=b.v});
- const ny=nyp(new Date());const orb=m5.filter(b=>{const p=nyp(new Date(b.t));return p.date===ny.date&&p.min>=570&&p.min<600});
- const L={price:m.at(-1).c,e20:e,bias,pdh:closed.at(-1).h,pdl:closed.at(-1).l,vw:vv?pv/vv:null,
-  aH:asia.length>=60?Math.max(...asia.map(b=>b.h)):null,aL:asia.length>=60?Math.min(...asia.map(b=>b.l)):null,
-  oH:orb.length===6?Math.max(...orb.map(b=>b.h)):null,oL:orb.length===6?Math.min(...orb.map(b=>b.l)):null};
- const brk=(bars,H,Lo)=>{for(const b of bars){if(b.c>H)return 1;if(b.c<Lo)return -1}return 0};
- L.sa=L.aH==null?"亞洲區間未完成":(()=>{const s=brk(tb.filter(b=>{const h=new Date(b.t).getUTCHours();return h>=6&&h<11}),L.aH,L.aL);return s?(s===bias?"已順勢突破（"+(s>0?"多":"空")+"）":"逆勢突破，不做"):(new Date().getUTCHours()>=11?"今日未觸發":"等待突破")})();
- L.sb=L.oH==null?"開盤區間未形成":(()=>{const s=brk(m5.filter(b=>{const p=nyp(new Date(b.t));return p.date===ny.date&&p.min>=600&&p.min<780}),L.oH,L.oL);return s?(s===bias?"已順勢突破（"+(s>0?"多":"空")+"）":"逆勢突破，不做"):(ny.min>=780?"今日未觸發":"等待突破")})();
- return L}
-async function refresh(){const res=await Promise.all(SY.map(x=>one(x).then(L=>({x,L}),err=>({x,err}))));
- $("src").textContent="行情更新 "+twt.format(new Date())+"（每 30 秒，畫面開著時）"+(SY[3].used==="PAXGUSDT"?"；黃金暫用 PAXG 代表":"");
- $("cards").replaceChildren(...res.map(({x,L,err})=>{const c=el("div","card");const t=el("div","top");t.append(el("b",null,x.k),el("span","px",L?fmt(L.price):"-"));c.append(t);
-  if(err){c.append(el("div","mute","行情讀取失敗"));return c}
-  c.append(el("span","tag "+(L.bias>0?"up":"dn"),L.bias>0?"日線偏多":"日線偏空"));
-  const lv=el("div","lv");[["EMA20",L.e20],["VWAP",L.vw],["前日高",L.pdh],["前日低",L.pdl],["亞洲高",L.aH],["亞洲低",L.aL],["開盤區高",L.oH],["開盤區低",L.oL]].forEach(([k,v])=>lv.append(el("span",null,k),el("span",null,fmt(v))));c.append(lv);
-  c.append(el("div","st","A："+L.sa+"\nB："+L.sb));c.lastChild.style.whiteSpace="pre-line";return c}))}
-refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
-
-async function alerts(){try{const r=await fetch("alerts.json?"+Date.now());if(!r.ok)throw 0;const a=await r.json();
- if(!a.length){$("alerts").replaceChildren(el("p","mute","還沒有提醒。"));return}
- $("alerts").replaceChildren(...a.slice(0,30).map(x=>{const d=el("div","al "+(x.kind||""));d.append(el("b",null,x.title||""),el("span","mute","K 線 "+(x.bar||"")+"（台灣）\n"),document.createTextNode(x.body||""));return d}))}
- catch(e){$("alerts").replaceChildren(el("p","mute","還沒有提醒紀錄。"))}}
-alerts();setInterval(()=>{if(!document.hidden)alerts()},120000);
-
-async function health(){const m=location.hostname.match(/^([^.]+)\.github\.io$/);const repo=location.pathname.split("/").filter(Boolean)[0];
- if(!m||!repo){$("health").textContent="掃描器狀態：本機預覽";return}
- try{const r=await fetch(`https://api.github.com/repos/${m[1]}/${repo}/actions/workflows/scan.yml/runs?per_page=1`);const j=await r.json();const run=j.workflow_runs?.[0];
-  if(!run){$("health").textContent="掃描器還沒有執行紀錄";return}const ago=Math.round((Date.now()-new Date(run.updated_at))/6e4);
-  $("health").textContent=`掃描器：最近一次 ${ago} 分鐘前（${run.conclusion==="success"?"成功":run.conclusion||"執行中"}）`+(ago>20?"　⚠️ 超過 20 分鐘沒執行，GitHub 排程可能延遲":"")}
- catch(e){$("health").textContent="掃描器狀態暫時無法讀取"}}
-health();setInterval(()=>{if(!document.hidden)health()},120000);
+const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const get=async f=>{try{const r=await fetch(f+"?t="+Date.now());return r.ok?(f.endsWith(".md")?r.text():r.json()):null}catch(e){return null}};
+const DIR={1:'<b class="up">多</b>',"-1":'<b class="dn">空</b>',0:"未定"};
+const twt=iso=>iso?new Date(iso).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"—";
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button,section").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#"+b.dataset.s).classList.add("on");if(b.dataset.s==="chart")img()});
+let TF="H4";document.querySelectorAll(".tabs2 button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs2 button").forEach(x=>x.classList.remove("on"));b.classList.add("on");TF=b.dataset.tf;img()});
+async function img(){$("#img").src="charts/"+TF+".png?t="+Date.now();const u=await fetch("charts/updated.txt?t="+Date.now()).then(r=>r.ok?r.text():"").catch(()=>"");$("#imgt").textContent=u?"圖表更新："+twt(u.trim())+"（每 30 分鐘）":""}
+function zoneHtml(z){return `<div class="zone ${z.side==="買"?"buy":"sell"}"><b class="${z.side==="買"?"up":"dn"}">${esc(z.side)}</b> ${(+z.lo).toFixed(1)}–${(+z.hi).toFixed(1)} ${z.score!=null?`<span class="tag">評分 ${z.score}/7</span>`:""}<span class="tag">${esc(z.src||"計畫")}</span><div class="mute">${esc(z.note||"")}${z.confirm?"<br>確認："+esc(z.confirm):""}</div></div>`}
+async function load(){
+  const [s,p,a,j]=await Promise.all([get("state.json"),get("plan.json"),get("alerts.json"),get("journal.json")]);
+  if(s){
+    $("#px").textContent=s.price?.toFixed(2)??"—";
+    const age=(Date.now()-new Date(s.updated))/6e4;
+    $("#meta").innerHTML=`${esc(s.src)}　更新 ${twt(s.updated)}${age>20?' <b style="color:#ffd54f">（掃描器超過 20 分鐘沒更新）</b>':""}<br>${s.killzone?"現在："+esc(s.killzone)+"時段":"非 killzone 時段"}`;
+    const st=s.structure||{};
+    let w=`<div class="card"><h3>結構</h3><div class="grid"><span>日線</span><span>${DIR[st.D?.dir]} 尖頂 ${st.D?.A??"—"}／尖底 ${st.D?.V??"—"}</span><span>4 小時</span><span>${DIR[st.H4?.dir]} 尖頂 ${st.H4?.A??"—"}／尖底 ${st.H4?.V??"—"}</span><span>1 小時</span><span>${DIR[st.H1?.dir]} 尖頂 ${st.H1?.A??"—"}／尖底 ${st.H1?.V??"—"}</span><span>15 分</span><span>${DIR[st.M15?.dir]}</span><span>日線 EMA20</span><span>${s.ema20D}</span><span>前日高／低</span><span>${s.pdh}／${s.pdl}</span><span>4H 區間中線</span><span>${s.eq}（以下折價、以上溢價）</span><span>ATR 日／1H／15m</span><span>${s.atr?.D}／${s.atr?.H1}／${s.atr?.M15}</span></div></div>`;
+    w+=`<div class="card"><h3>正在盯的價位（${s.plan_active?"依盤前計畫":"沒有有效計畫，只盯系統高分價位"}）</h3>${(s.watch||[]).map(zoneHtml).join("")||'<div class="mute">目前沒有要盯的價位。</div>'}</div>`;
+    w+=`<div class="card"><h3>附近所有新鮮價位區</h3>${(s.zones||[]).map(z=>`<div class="zone ${z.side==="買"?"buy":"sell"}">${esc(z.side)} ${z.lo.toFixed(1)}–${z.hi.toFixed(1)} <span class="tag">${z.tfs.join("+")}</span><span class="tag">評分 ${z.score}/7</span><span class="tag">${z.dist_atr} ATR</span><div class="mute">${Object.entries(z.checks).map(([k,v])=>(v?"✔":"✘")+k).join("　")}</div></div>`).join("")}</div>`;
+    w+=`<div class="card"><h3>美元重要數據</h3>${(s.news||[]).map(n=>`<div>${esc(n.tw)}　${esc(n.title)} <span class="mute">預期 ${esc(n.forecast)}／前值 ${esc(n.previous)}</span></div>`).join("")||'<div class="mute">未來 36 小時沒有高影響數據。</div>'}</div>`;
+    $("#watch").innerHTML=w;
+  }else $("#meta").textContent="還沒有掃描資料";
+  let ph="";
+  if(p&&p.title){
+    const valid=new Date(p.valid_until)>new Date();
+    ph=`<div class="card"><h3>${esc(p.title)} ${valid?"":'<span class="tag">已過期</span>'}</h3><div class="mute">${twt(p.t)} 擬定，有效到 ${twt(p.valid_until)}</div><p><b>${esc(p.headline)}</b></p>
+    <div class="grid"><span>方向</span><span>${esc(p.bias)}</span><span>盤型判斷</span><span>${esc(p.daytype)}</span><span>信心</span><span>${esc(p.confidence)}</span></div>
+    <p>${esc(p.analysis)}</p>${(p.zones||[]).map(z=>zoneHtml({...z,src:"計畫"})).join("")}
+    ${p.no_trade?`<p class="warn"><b>不做的情況：</b>${esc(p.no_trade)}</p>`:""}${p.news?`<p class="mute">新聞：${esc(p.news)}</p>`:""}${p.review?`<details><summary>前一次計畫檢討</summary><p>${esc(p.review)}</p></details>`:""}</div>`;
+  } else ph='<div class="card mute">今天還沒有盤前計畫。倫敦和紐約開盤前，Claude 會看圖寫好計畫。</div>';
+  $("#plan").innerHTML=ph;
+  $("#alerts").innerHTML=`<div class="card">${(a||[]).slice(0,40).map(x=>`<div class="al"><span class="mute">${esc(x.tw)}</span>　<b>${esc(x.title)}</b>\n${esc(String(x.body).replace(/<[^>]+>/g,""))}</div>`).join("")||'<div class="mute">還沒有提醒。</div>'}</div>`;
+  const J=j||[];const n=J.length,w=J.filter(t=>t.R>0).length,sumR=J.reduce((s,t)=>s+(+t.R||0),0);
+  let mx=0,cur=0;J.slice().reverse().forEach(t=>{cur=t.R<0?cur+1:0;mx=Math.max(mx,cur)});
+  $("#journal").innerHTML=`<div class="card"><h3>建議單的追蹤結果</h3><div class="grid"><span>筆數</span><span>${n}</span><span>勝率</span><span>${n?(w/n*100).toFixed(0)+"%":"—"}</span><span>累計</span><span>${sumR.toFixed(2)}R</span><span>平均每筆</span><span>${n?(sumR/n).toFixed(2)+"R":"—"}</span><span>最長連虧</span><span>${mx}</span></div><p class="mute">系統依 5 分鐘高低點自動判斷結果（目標一平一半、之後保本）。累積 30 筆以上才有參考價值。</p></div>
+  <div class="card"><table><tr><th>時間</th><th>方向</th><th>進場</th><th>結果</th><th>R</th></tr>${J.slice(0,60).map(t=>`<tr><td>${esc(t.tw)}</td><td class="${t.side==="買"?"up":"dn"}">${esc(t.side)} ${esc(t.q)}</td><td>${t.entry}</td><td>${esc(t.result)}</td><td>${(+t.R).toFixed(2)}</td></tr>`).join("")}</table></div>`;
 }
+async function book(){const t=await get("playbook.md");if(!t)return;
+  const lines=t.split("\n");let h="",tbl=[];const flush=()=>{if(tbl.length){h+="<table>"+tbl.filter(r=>!/^\|[-| ]+\|$/.test(r)).map((r,i)=>"<tr>"+r.split("|").slice(1,-1).map(c=>i?`<td>${esc(c.trim())}</td>`:`<th>${esc(c.trim())}</th>`).join("")+"</tr>").join("")+"</table>";tbl=[]}};
+  for(const l of lines){if(l.startsWith("|")){tbl.push(l);continue}flush();
+    if(l.startsWith("# "))h+=`<h3>${esc(l.slice(2))}</h3>`;else if(l.startsWith("## "))h+=`<h2>${esc(l.slice(3))}</h2>`;else if(/^\s*(-|\d+\.)\s/.test(l))h+=`<li>${esc(l.replace(/^\s*(-|\d+\.)\s*/,"")).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}</li>`;else if(l.trim())h+=`<p>${esc(l).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}</p>`}
+  flush();$("#md").innerHTML=h}
+load();book();setInterval(load,60000);
 </script>
 </body>
 </html>
