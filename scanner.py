@@ -344,13 +344,30 @@ def commit(paths, msg="掃描紀錄更新"):
         time.sleep(5)
 
 
+def sync_plan():
+    """盤前計畫由 Claude 推到 claude/plan 分支；複製到 docs/plan.json 讓掃描器與網頁使用"""
+    import subprocess as sp
+    if sp.run(["git", "fetch", "-q", "origin", "claude/plan"], cwd=ROOT, capture_output=True).returncode != 0:
+        return
+    r = sp.run(["git", "show", "FETCH_HEAD:docs/plan.json"], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        return
+    try:
+        new = json.loads(r.stdout)
+    except Exception:
+        return
+    if new != load(PLAN, None):
+        save(PLAN, new)
+
+
 def loop(hours):
     import subprocess as sp
     end = time.time() + hours * 3600
     last_pub = 0; last_chart = 0
     while time.time() < end:
         try:
-            sp.run(["git", "pull", "--rebase", "-q", "-X", "theirs"], cwd=ROOT, capture_output=True)  # 取得最新盤前計畫
+            sp.run(["git", "pull", "--rebase", "-q", "-X", "theirs"], cwd=ROOT, capture_output=True)
+            sync_plan()
             alerts_before = len(load(ALERTS, []))
             st, a = main()
             event = len(load(ALERTS, [])) != alerts_before
@@ -360,7 +377,7 @@ def loop(hours):
                 except Exception as e:
                     print("畫圖失敗:", e, file=sys.stderr)
             if event or time.time() - last_pub > 900:
-                commit([STATE, SNAP, ALERTS, JOURNAL, os.path.join(DOCS, "charts")]); last_pub = time.time()
+                commit([STATE, SNAP, ALERTS, JOURNAL, PLAN, os.path.join(DOCS, "charts")]); last_pub = time.time()
         except Exception as e:
             print("本輪失敗:", repr(e), file=sys.stderr)
         nxt = (time.time() // 300 + 1) * 300 + 20
