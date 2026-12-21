@@ -1,15 +1,15 @@
 {
  "src": "Twelve Data XAU/USD",
- "now": "2026-12-21T18:20:20.161524+00:00",
- "tw": "12/22 02:20",
- "price": 3615.51,
- "killzone": null,
+ "now": "2026-12-21T18:40:20.165003+00:00",
+ "tw": "12/22 02:40",
+ "price": 3619.72,
+ "killzone": "紐約午盤",
  "atr": {
   "D": 103.48,
   "H4": 10.15,
   "H1": 11.95,
-  "M15": 6.68,
-  "M5": 2.51
+  "M15": 5.7,
+  "M5": 2.36
  },
  "ema20D": 3720.4,
  "structure": {
@@ -34,7 +34,7 @@
   "M15": {
    "dir": -1,
    "A": 3624.25,
-   "V": 3620.31,
+   "V": 3615.65,
    "flip": "2026-12-21T17:00:00+00:00"
   }
  },
@@ -48,15 +48,42 @@
  "eq": 3666.89,
  "zones": [
   {
-   "lo": 3618.31,
-   "hi": 3618.31,
+   "lo": 3625.85,
+   "hi": 3630.56,
    "lv": [
     {
      "tf": "M15",
-     "price": 3618.31,
+     "price": 3625.85,
      "type": "V",
      "kind": "吞沒",
-     "miss": 9,
+     "miss": 5,
+     "sweep": false,
+     "flipped": true
+    },
+    {
+     "tf": "M15",
+     "price": 3626.47,
+     "type": "A",
+     "kind": "吞沒",
+     "miss": 5,
+     "sweep": false,
+     "flipped": false
+    },
+    {
+     "tf": "M15",
+     "price": 3627.39,
+     "type": "A",
+     "kind": "吞沒",
+     "miss": 5,
+     "sweep": false,
+     "flipped": false
+    },
+    {
+     "tf": "M15",
+     "price": 3630.56,
+     "type": "A",
+     "kind": "吞沒",
+     "miss": 8,
      "sweep": false,
      "flipped": false
     }
@@ -64,13 +91,13 @@
    "tfs": [
     "M15"
    ],
-   "weight": 1,
-   "mid": 3618.31,
+   "weight": 4,
+   "mid": 3628.2,
    "side": "賣",
-   "dist_atr": 0.23,
-   "max_miss": 9,
+   "dist_atr": 0.71,
+   "max_miss": 8,
    "sweep": false,
-   "flip": false,
+   "flip": true,
    "kinds": [
     "吞沒"
    ],
@@ -106,7 +133,7 @@
    "weight": 4,
    "mid": 3606.03,
    "side": "買",
-   "dist_atr": 0.79,
+   "dist_atr": 1.15,
    "max_miss": 12,
    "sweep": true,
    "flip": false,
@@ -126,42 +153,24 @@
    "of": 7
   },
   {
-   "lo": 3625.85,
-   "hi": 3630.56,
+   "lo": 3635.52,
+   "hi": 3636.3,
    "lv": [
     {
      "tf": "M15",
-     "price": 3625.85,
+     "price": 3635.52,
      "type": "V",
      "kind": "吞沒",
-     "miss": 3,
+     "miss": 18,
      "sweep": false,
      "flipped": true
     },
     {
      "tf": "M15",
-     "price": 3626.47,
+     "price": 3636.3,
      "type": "A",
-     "kind": "吞沒",
-     "miss": 3,
-     "sweep": false,
-     "flipped": false
-    },
-    {
-     "tf": "M15",
-     "price": 3627.39,
-     "type": "A",
-     "kind": "吞沒",
-     "miss": 3,
-     "sweep": false,
-     "flipped": false
-    },
-    {
-     "tf": "M15",
-     "price": 3630.56,
-     "type": "A",
-     "kind": "吞沒",
-     "miss": 6,
+     "kind": "缺口",
+     "miss": 18,
      "sweep": false,
      "flipped": false
     }
@@ -169,15 +178,16 @@
    "tfs": [
     "M15"
    ],
-   "weight": 4,
-   "mid": 3628.2,
+   "weight": 2,
+   "mid": 3635.91,
    "side": "賣",
-   "dist_atr": 1.06,
-   "max_miss": 6,
+   "dist_atr": 1.35,
+   "max_miss": 18,
    "sweep": false,
    "flip": true,
    "kinds": [
-    "吞沒"
+    "吞沒",
+    "缺口"
    ],
    "checks": {
     "順日線結構": false,
@@ -192,37 +202,64 @@
    "of": 7
   },
   {
-   "lo": 3635.52,
-   "hi": 3636.3,
+   "lo": 3641.6,
+   "hi": 3646.23,
    "lv": [
     {
      "tf": "M15",
-     "price": 3635.52,
+     "price": 3641.6,
      "type": "V",
      "kind": "吞沒",
-     "miss": 16,
+     "miss": 19,
+     "sweep": true,
+     "flipped": true
+    },
+    {
+     "tf": "M15",
+     "price": 3643.83,
+     "type": "V",
+     "kind": "吞沒",
+     "miss": 20,
      "sweep": false,
      "flipped": true
     },
     {
      "tf": "M15",
-     "price": 3636.3,
+     "price": 3644.63,
+     "type": "V",
+     "kind": "吞沒",
+     "miss": 20,
+     "sweep": false,
+     "flipped": true
+    },
+    {
+     "tf": "M15",
+     "price": 3646.2,
      "type": "A",
-     "kind": "缺口",
-     "miss": 16,
+     "kind": "吞沒",
+     "miss": 20,
      "sweep": false,
      "flipped": false
+    },
+    {
+     "tf": "M15",
+     "price": 3646.23,
+     "type": "A",
+     "kind": "缺口",
+     "miss": 20,
+     "sweep": false,
+     "flipped": true
     }
    ],
    "tfs": [
     "M15"
    ],
-   "weight": 2,
-   "mid": 3635.91,
+   "weight": 5,
+   "mid": 3643.91,
    "side": "賣",
-   "dist_atr": 1.71,
-   "max_miss": 16,
-   "sweep": false,
+   "dist_atr": 2.02,
+   "max_miss": 20,
+   "sweep": true,
    "flip": true,
    "kinds": [
     "吞沒",
@@ -260,7 +297,7 @@
    "weight": 3,
    "mid": 3587.41,
    "side": "買",
-   "dist_atr": 2.35,
+   "dist_atr": 2.7,
    "max_miss": 116,
    "sweep": false,
    "flip": false,
@@ -277,82 +314,6 @@
     "空檔夠（5根以上）": true
    },
    "score": 4,
-   "of": 7
-  },
-  {
-   "lo": 3641.6,
-   "hi": 3646.23,
-   "lv": [
-    {
-     "tf": "M15",
-     "price": 3641.6,
-     "type": "V",
-     "kind": "吞沒",
-     "miss": 17,
-     "sweep": true,
-     "flipped": true
-    },
-    {
-     "tf": "M15",
-     "price": 3643.83,
-     "type": "V",
-     "kind": "吞沒",
-     "miss": 18,
-     "sweep": false,
-     "flipped": true
-    },
-    {
-     "tf": "M15",
-     "price": 3644.63,
-     "type": "V",
-     "kind": "吞沒",
-     "miss": 18,
-     "sweep": false,
-     "flipped": true
-    },
-    {
-     "tf": "M15",
-     "price": 3646.2,
-     "type": "A",
-     "kind": "吞沒",
-     "miss": 18,
-     "sweep": false,
-     "flipped": false
-    },
-    {
-     "tf": "M15",
-     "price": 3646.23,
-     "type": "A",
-     "kind": "缺口",
-     "miss": 18,
-     "sweep": false,
-     "flipped": true
-    }
-   ],
-   "tfs": [
-    "M15"
-   ],
-   "weight": 5,
-   "mid": 3643.91,
-   "side": "賣",
-   "dist_atr": 2.38,
-   "max_miss": 18,
-   "sweep": true,
-   "flip": true,
-   "kinds": [
-    "吞沒",
-    "缺口"
-   ],
-   "checks": {
-    "順日線結構": false,
-    "順4小時結構": true,
-    "1小時同向或剛轉向": true,
-    "含日線或4小時價位": false,
-    "多週期擁塞（2個以上）": false,
-    "位置對（買在折價、賣在溢價）": false,
-    "空檔夠（5根以上）": true
-   },
-   "score": 3,
    "of": 7
   },
   {
@@ -400,7 +361,7 @@
      "price": 3651.55,
      "type": "A",
      "kind": "吞沒",
-     "miss": 31,
+     "miss": 33,
      "sweep": false,
      "flipped": false
     },
@@ -409,7 +370,7 @@
      "price": 3651.69,
      "type": "A",
      "kind": "吞沒",
-     "miss": 32,
+     "miss": 34,
      "sweep": true,
      "flipped": true
     },
@@ -490,7 +451,7 @@
      "price": 3656.08,
      "type": "V",
      "kind": "吞沒",
-     "miss": 44,
+     "miss": 46,
      "sweep": true,
      "flipped": true
     },
@@ -499,7 +460,7 @@
      "price": 3656.08,
      "type": "A",
      "kind": "吞沒",
-     "miss": 44,
+     "miss": 46,
      "sweep": false,
      "flipped": true
     },
@@ -508,7 +469,7 @@
      "price": 3656.08,
      "type": "V",
      "kind": "吞沒",
-     "miss": 44,
+     "miss": 46,
      "sweep": true,
      "flipped": true
     },
@@ -517,7 +478,7 @@
      "price": 3656.08,
      "type": "A",
      "kind": "吞沒",
-     "miss": 44,
+     "miss": 46,
      "sweep": true,
      "flipped": true
     },
@@ -526,7 +487,7 @@
      "price": 3656.08,
      "type": "V",
      "kind": "吞沒",
-     "miss": 44,
+     "miss": 46,
      "sweep": true,
      "flipped": true
     },
@@ -574,8 +535,8 @@
    "weight": 39,
    "mid": 3654.27,
    "side": "賣",
-   "dist_atr": 3.24,
-   "max_miss": 44,
+   "dist_atr": 2.89,
+   "max_miss": 46,
    "sweep": true,
    "flip": true,
    "kinds": [
@@ -649,7 +610,7 @@
      "price": 3666.0,
      "type": "A",
      "kind": "吞沒",
-     "miss": 51,
+     "miss": 53,
      "sweep": false,
      "flipped": false
     }
@@ -661,8 +622,8 @@
    "weight": 11,
    "mid": 3662.77,
    "side": "賣",
-   "dist_atr": 3.95,
-   "max_miss": 51,
+   "dist_atr": 3.6,
+   "max_miss": 53,
    "sweep": true,
    "flip": true,
    "kinds": [
@@ -680,56 +641,6 @@
     "空檔夠（5根以上）": true
    },
    "score": 4,
-   "of": 7
-  },
-  {
-   "lo": 3567.59,
-   "hi": 3568.05,
-   "lv": [
-    {
-     "tf": "D",
-     "price": 3567.59,
-     "type": "V",
-     "kind": "吞沒",
-     "miss": 15,
-     "sweep": false,
-     "flipped": false
-    },
-    {
-     "tf": "H4",
-     "price": 3568.05,
-     "type": "V",
-     "kind": "缺口",
-     "miss": 147,
-     "sweep": true,
-     "flipped": false
-    }
-   ],
-   "tfs": [
-    "D",
-    "H4"
-   ],
-   "weight": 7,
-   "mid": 3567.82,
-   "side": "買",
-   "dist_atr": 3.99,
-   "max_miss": 147,
-   "sweep": true,
-   "flip": false,
-   "kinds": [
-    "吞沒",
-    "缺口"
-   ],
-   "checks": {
-    "順日線結構": true,
-    "順4小時結構": false,
-    "1小時同向或剛轉向": false,
-    "含日線或4小時價位": true,
-    "多週期擁塞（2個以上）": true,
-    "位置對（買在折價、賣在溢價）": true,
-    "空檔夠（5根以上）": true
-   },
-   "score": 5,
    "of": 7
   }
  ],
@@ -753,5 +664,5 @@
  ],
  "plan_active": true,
  "open": [],
- "updated": "2026-12-21T18:20:20.161524+00:00"
+ "updated": "2026-12-21T18:40:20.165003+00:00"
 }
