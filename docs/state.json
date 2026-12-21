@@ -1,8 +1,8 @@
 {
  "src": "Twelve Data XAU/USD",
- "now": "2026-12-21T15:40:20.326413+00:00",
+ "now": "2026-12-21T15:40:51.284641+00:00",
  "tw": "12/21 23:40",
- "price": 3618.5,
+ "price": 3619.81,
  "killzone": "倫敦收盤",
  "atr": {
   "D": 103.48,
@@ -67,7 +67,7 @@
    "weight": 4,
    "mid": 3606.03,
    "side": "買",
-   "dist_atr": 0.88,
+   "dist_atr": 0.97,
    "max_miss": 12,
    "sweep": true,
    "flip": false,
@@ -152,7 +152,7 @@
    "weight": 8,
    "mid": 3640.07,
    "side": "賣",
-   "dist_atr": 1.52,
+   "dist_atr": 1.43,
    "max_miss": 16,
    "sweep": true,
    "flip": true,
@@ -170,45 +170,6 @@
     "空檔夠（5根以上）": true
    },
    "score": 5,
-   "of": 7
-  },
-  {
-   "lo": 3587.41,
-   "hi": 3587.41,
-   "lv": [
-    {
-     "tf": "H4",
-     "price": 3587.41,
-     "type": "V",
-     "kind": "吞沒",
-     "miss": 115,
-     "sweep": false,
-     "flipped": false
-    }
-   ],
-   "tfs": [
-    "H4"
-   ],
-   "weight": 3,
-   "mid": 3587.41,
-   "side": "買",
-   "dist_atr": 2.19,
-   "max_miss": 115,
-   "sweep": false,
-   "flip": false,
-   "kinds": [
-    "吞沒"
-   ],
-   "checks": {
-    "順日線結構": true,
-    "順4小時結構": false,
-    "1小時同向或剛轉向": false,
-    "含日線或4小時價位": true,
-    "多週期擁塞（2個以上）": false,
-    "位置對（買在折價、賣在溢價）": true,
-    "空檔夠（5根以上）": true
-   },
-   "score": 4,
    "of": 7
   },
   {
@@ -412,7 +373,7 @@
    "weight": 33,
    "mid": 3651.14,
    "side": "賣",
-   "dist_atr": 2.3,
+   "dist_atr": 2.21,
    "max_miss": 34,
    "sweep": true,
    "flip": true,
@@ -428,6 +389,45 @@
     "含日線或4小時價位": false,
     "多週期擁塞（2個以上）": true,
     "位置對（買在折價、賣在溢價）": false,
+    "空檔夠（5根以上）": true
+   },
+   "score": 4,
+   "of": 7
+  },
+  {
+   "lo": 3587.41,
+   "hi": 3587.41,
+   "lv": [
+    {
+     "tf": "H4",
+     "price": 3587.41,
+     "type": "V",
+     "kind": "吞沒",
+     "miss": 115,
+     "sweep": false,
+     "flipped": false
+    }
+   ],
+   "tfs": [
+    "H4"
+   ],
+   "weight": 3,
+   "mid": 3587.41,
+   "side": "買",
+   "dist_atr": 2.29,
+   "max_miss": 115,
+   "sweep": false,
+   "flip": false,
+   "kinds": [
+    "吞沒"
+   ],
+   "checks": {
+    "順日線結構": true,
+    "順4小時結構": false,
+    "1小時同向或剛轉向": false,
+    "含日線或4小時價位": true,
+    "多週期擁塞（2個以上）": false,
+    "位置對（買在折價、賣在溢價）": true,
     "空檔夠（5根以上）": true
    },
    "score": 4,
@@ -535,7 +535,7 @@
    "weight": 19,
    "mid": 3661.18,
    "side": "賣",
-   "dist_atr": 3.01,
+   "dist_atr": 2.92,
    "max_miss": 41,
    "sweep": true,
    "flip": true,
@@ -586,7 +586,7 @@
    "weight": 7,
    "mid": 3567.82,
    "side": "買",
-   "dist_atr": 3.58,
+   "dist_atr": 3.67,
    "max_miss": 146,
    "sweep": true,
    "flip": false,
@@ -690,7 +690,7 @@
    "weight": 15,
    "mid": 3674.62,
    "side": "賣",
-   "dist_atr": 3.96,
+   "dist_atr": 3.87,
    "max_miss": 53,
    "sweep": true,
    "flip": true,
@@ -732,5 +732,5 @@
  ],
  "plan_active": true,
  "open": [],
- "updated": "2026-12-21T15:40:20.326413+00:00"
+ "updated": "2026-12-21T15:40:51.284641+00:00"
 }
