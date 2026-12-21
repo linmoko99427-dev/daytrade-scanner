@@ -35,6 +35,7 @@ jobs:
           BARK_KEY: ${{ secrets.BARK_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           OANDA_TOKEN: ${{ secrets.OANDA_TOKEN }}
+          TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
           ACCOUNT_USD: ${{ vars.ACCOUNT_USD }}
           RISK_PCT: ${{ vars.RISK_PCT }}
         run: python3 scanner.py --loop 5.65

@@ -6,6 +6,14 @@ import pandas as pd, numpy as np
 UTC = dt.timezone.utc
 TW = dt.timezone(dt.timedelta(hours=8))
 OANDA = os.environ.get("OANDA_TOKEN", "").strip()
+TD_KEY = os.environ.get("TWELVEDATA_KEY", "").strip()
+TD_SYMBOL = os.environ.get("TD_SYMBOL", "XAU/USD")
+# Twelve Data 免費版每天 800 次、每分鐘 8 次：每個週期抓一次最多 500 根並快取，依週期設定重抓間隔（秒）
+TD_TTL = {"M1": 60, "M5": 240, "M15": 840, "H1": 840, "H4": 3540, "D": 3540}
+TD_IV = {"D": "1day", "H4": "4h", "H1": "1h", "M15": "15min", "M5": "5min", "M1": "1min"}
+TD_MIN = {"D": 1440, "H4": 240, "H1": 60, "M15": 15, "M5": 5, "M1": 1}
+_cache = {}
+TD_CALLS = {"n": 0}
 OANDA_HOST = os.environ.get("OANDA_HOST", "https://api-fxpractice.oanda.com")
 
 def _get(url, headers=None, timeout=20):
@@ -15,7 +23,31 @@ def _get(url, headers=None, timeout=20):
 
 GRAN = {"D": ("D", "1d"), "H4": ("H4", "4h"), "H1": ("H1", "1h"), "M15": ("M15", "15m"), "M5": ("M5", "5m"), "M1": ("M1", "1m")}
 
+def _fetch_td(tf):
+    import time as _t
+    hit = _cache.get(tf)
+    if hit and _t.time() - hit[0] < TD_TTL[tf]:
+        return hit[1]
+    q = {"symbol": TD_SYMBOL, "interval": TD_IV[tf], "outputsize": 500, "timezone": "UTC", "order": "ASC", "apikey": TD_KEY}
+    j = _get("https://api.twelvedata.com/time_series?" + urllib.parse.urlencode(q))
+    TD_CALLS["n"] += 1
+    if j.get("status") != "ok":
+        if hit:  # 額度用完或暫時錯誤時，先用快取
+            return hit[1]
+        raise RuntimeError(f"Twelve Data 錯誤 {j.get('code')}: {j.get('message','')[:120]}")
+    d = pd.DataFrame(j["values"])
+    d["t"] = pd.to_datetime(d.datetime, utc=True)
+    d = d.set_index("t")[["open", "high", "low", "close"]].astype(float)
+    d.columns = ["o", "h", "l", "c"]
+    now = pd.Timestamp.now(tz="UTC")
+    d["done"] = d.index + pd.Timedelta(minutes=TD_MIN[tf]) <= now
+    _cache[tf] = (_t.time(), d)
+    return d
+
+
 def fetch(tf, count):
+    if TD_KEY:
+        return _fetch_td(tf).iloc[-count:]
     if OANDA:
         q = {"granularity": GRAN[tf][0], "count": count, "price": "M"}
         if tf == "D":
@@ -35,6 +67,7 @@ def fetch(tf, count):
     return d.set_index("t")
 
 def source_name():
+    if TD_KEY: return f"Twelve Data {TD_SYMBOL}"
     return "OANDA XAU/USD" if OANDA else "幣安 PAXG（暫代黃金）"
 
 def atr(d, n=14):

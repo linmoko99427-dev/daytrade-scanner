@@ -29,4 +29,4 @@
 - `scanner.py`：每 5 分鐘只盯盤前計畫（`docs/plan.json`）裡的價位，出現確認就推播完整進出場建議，並自動追蹤結果（`docs/journal.json`）。
 - `charts.py`：多週期 K 線圖（`docs/charts/`），供盤前分析與手機網頁使用。
 - `docs/playbook.md`：盤前主觀分析的交易手冊。
-- 行情：GitHub Secrets 設定 `OANDA_TOKEN`（OANDA 模擬帳戶的 API 金鑰）後使用 OANDA XAU/USD；沒有設定時暫用幣安 PAXG。
+- 行情：GitHub Secrets 設定 `TWELVEDATA_KEY`（Twelve Data 免費金鑰）後使用 XAU/USD 即時報價（有快取，每天約 500 次查詢，在免費額度 800 次內）；也支援 `OANDA_TOKEN`；都沒有設定時暫用幣安 PAXG。
