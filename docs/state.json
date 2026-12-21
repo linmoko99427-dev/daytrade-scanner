@@ -1,15 +1,15 @@
 {
  "src": "Twelve Data XAU/USD",
- "now": "2026-12-21T16:40:20.183920+00:00",
- "tw": "12/22 00:40",
- "price": 3626.64,
- "killzone": "倫敦收盤",
+ "now": "2026-12-21T17:00:20.197922+00:00",
+ "tw": "12/22 01:00",
+ "price": 3627.31,
+ "killzone": null,
  "atr": {
   "D": 103.48,
   "H4": 10.15,
   "H1": 13.78,
-  "M15": 8.78,
-  "M5": 3.44
+  "M15": 8.08,
+  "M5": 3.17
  },
  "ema20D": 3720.4,
  "structure": {
@@ -34,7 +34,7 @@
   "M15": {
    "dir": 1,
    "A": 3630.66,
-   "V": 3618.18,
+   "V": 3625.63,
    "flip": "2026-12-21T15:45:00+00:00"
   }
  },
@@ -48,16 +48,16 @@
  "eq": 3666.89,
  "zones": [
   {
-   "lo": 3618.31,
-   "hi": 3618.31,
+   "lo": 3624.54,
+   "hi": 3624.54,
    "lv": [
     {
      "tf": "M15",
-     "price": 3618.31,
+     "price": 3624.54,
      "type": "V",
-     "kind": "吞沒",
+     "kind": "一般",
      "miss": 3,
-     "sweep": false,
+     "sweep": true,
      "flipped": false
     }
    ],
@@ -65,14 +65,14 @@
     "M15"
    ],
    "weight": 1,
-   "mid": 3618.31,
+   "mid": 3624.54,
    "side": "買",
-   "dist_atr": 0.6,
+   "dist_atr": 0.2,
    "max_miss": 3,
-   "sweep": false,
+   "sweep": true,
    "flip": false,
    "kinds": [
-    "吞沒"
+    "一般"
    ],
    "checks": {
     "順日線結構": true,
@@ -95,7 +95,7 @@
      "price": 3635.52,
      "type": "V",
      "kind": "吞沒",
-     "miss": 10,
+     "miss": 11,
      "sweep": false,
      "flipped": true
     },
@@ -104,7 +104,7 @@
      "price": 3636.3,
      "type": "A",
      "kind": "缺口",
-     "miss": 10,
+     "miss": 11,
      "sweep": false,
      "flipped": false
     }
@@ -115,8 +115,8 @@
    "weight": 2,
    "mid": 3635.91,
    "side": "賣",
-   "dist_atr": 0.67,
-   "max_miss": 10,
+   "dist_atr": 0.62,
+   "max_miss": 11,
    "sweep": false,
    "flip": true,
    "kinds": [
@@ -136,6 +136,45 @@
    "of": 7
   },
   {
+   "lo": 3618.31,
+   "hi": 3618.31,
+   "lv": [
+    {
+     "tf": "M15",
+     "price": 3618.31,
+     "type": "V",
+     "kind": "吞沒",
+     "miss": 4,
+     "sweep": false,
+     "flipped": false
+    }
+   ],
+   "tfs": [
+    "M15"
+   ],
+   "weight": 1,
+   "mid": 3618.31,
+   "side": "買",
+   "dist_atr": 0.65,
+   "max_miss": 4,
+   "sweep": false,
+   "flip": false,
+   "kinds": [
+    "吞沒"
+   ],
+   "checks": {
+    "順日線結構": true,
+    "順4小時結構": false,
+    "1小時同向或剛轉向": false,
+    "含日線或4小時價位": false,
+    "多週期擁塞（2個以上）": false,
+    "位置對（買在折價、賣在溢價）": true,
+    "空檔夠（5根以上）": false
+   },
+   "score": 2,
+   "of": 7
+  },
+  {
    "lo": 3641.6,
    "hi": 3651.12,
    "lv": [
@@ -144,7 +183,7 @@
      "price": 3641.6,
      "type": "V",
      "kind": "吞沒",
-     "miss": 11,
+     "miss": 12,
      "sweep": true,
      "flipped": true
     },
@@ -153,7 +192,7 @@
      "price": 3643.83,
      "type": "V",
      "kind": "吞沒",
-     "miss": 12,
+     "miss": 13,
      "sweep": false,
      "flipped": true
     },
@@ -162,7 +201,7 @@
      "price": 3644.63,
      "type": "V",
      "kind": "吞沒",
-     "miss": 12,
+     "miss": 13,
      "sweep": false,
      "flipped": true
     },
@@ -171,7 +210,7 @@
      "price": 3646.2,
      "type": "A",
      "kind": "吞沒",
-     "miss": 12,
+     "miss": 13,
      "sweep": false,
      "flipped": false
     },
@@ -180,7 +219,7 @@
      "price": 3646.23,
      "type": "A",
      "kind": "缺口",
-     "miss": 12,
+     "miss": 13,
      "sweep": false,
      "flipped": true
     },
@@ -219,8 +258,8 @@
    "weight": 11,
    "mid": 3646.36,
    "side": "賣",
-   "dist_atr": 1.43,
-   "max_miss": 12,
+   "dist_atr": 1.38,
+   "max_miss": 13,
    "sweep": true,
    "flip": true,
    "kinds": [
@@ -260,7 +299,7 @@
    "weight": 4,
    "mid": 3606.03,
    "side": "買",
-   "dist_atr": 1.5,
+   "dist_atr": 1.54,
    "max_miss": 12,
    "sweep": true,
    "flip": false,
@@ -297,7 +336,7 @@
      "price": 3651.55,
      "type": "A",
      "kind": "吞沒",
-     "miss": 25,
+     "miss": 26,
      "sweep": false,
      "flipped": false
     },
@@ -306,7 +345,7 @@
      "price": 3651.69,
      "type": "A",
      "kind": "吞沒",
-     "miss": 26,
+     "miss": 27,
      "sweep": true,
      "flipped": true
     },
@@ -387,7 +426,7 @@
      "price": 3656.08,
      "type": "V",
      "kind": "吞沒",
-     "miss": 38,
+     "miss": 39,
      "sweep": true,
      "flipped": true
     },
@@ -396,7 +435,7 @@
      "price": 3656.08,
      "type": "A",
      "kind": "吞沒",
-     "miss": 38,
+     "miss": 39,
      "sweep": false,
      "flipped": true
     },
@@ -405,7 +444,7 @@
      "price": 3656.08,
      "type": "V",
      "kind": "吞沒",
-     "miss": 38,
+     "miss": 39,
      "sweep": true,
      "flipped": true
     },
@@ -414,7 +453,7 @@
      "price": 3656.08,
      "type": "A",
      "kind": "吞沒",
-     "miss": 38,
+     "miss": 39,
      "sweep": true,
      "flipped": true
     },
@@ -423,7 +462,7 @@
      "price": 3656.08,
      "type": "V",
      "kind": "吞沒",
-     "miss": 38,
+     "miss": 39,
      "sweep": true,
      "flipped": true
     },
@@ -489,8 +528,8 @@
    "weight": 37,
    "mid": 3655.57,
    "side": "賣",
-   "dist_atr": 2.1,
-   "max_miss": 38,
+   "dist_atr": 2.05,
+   "max_miss": 39,
    "sweep": true,
    "flip": true,
    "kinds": [
@@ -545,7 +584,7 @@
      "price": 3666.0,
      "type": "A",
      "kind": "吞沒",
-     "miss": 45,
+     "miss": 46,
      "sweep": false,
      "flipped": false
     }
@@ -557,8 +596,8 @@
    "weight": 7,
    "mid": 3663.91,
    "side": "賣",
-   "dist_atr": 2.7,
-   "max_miss": 45,
+   "dist_atr": 2.66,
+   "max_miss": 46,
    "sweep": true,
    "flip": true,
    "kinds": [
@@ -597,7 +636,7 @@
    "weight": 3,
    "mid": 3587.41,
    "side": "買",
-   "dist_atr": 2.85,
+   "dist_atr": 2.89,
    "max_miss": 116,
    "sweep": false,
    "flip": false,
@@ -625,7 +664,7 @@
      "price": 3670.92,
      "type": "A",
      "kind": "吞沒",
-     "miss": 57,
+     "miss": 58,
      "sweep": false,
      "flipped": false
     },
@@ -710,8 +749,8 @@
    "weight": 18,
    "mid": 3674.62,
    "side": "賣",
-   "dist_atr": 3.48,
-   "max_miss": 57,
+   "dist_atr": 3.43,
+   "max_miss": 58,
    "sweep": true,
    "flip": true,
    "kinds": [
@@ -752,5 +791,5 @@
  ],
  "plan_active": true,
  "open": [],
- "updated": "2026-12-21T16:40:20.183920+00:00"
+ "updated": "2026-12-21T17:00:20.197922+00:00"
 }
