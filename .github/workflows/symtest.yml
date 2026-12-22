@@ -1,0 +1,13 @@
+name: 行情代號測試
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          K: ${{ secrets.TWELVEDATA_KEY }}
+        run: |
+          for s in "USD/JPY" "NDX" "NAS100" "IXIC" "QQQ" "NQ1!" "US100" "SPX" "ETH/USD"; do
+            echo "== $s"; curl -s "https://api.twelvedata.com/time_series?symbol=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$s")&interval=5min&outputsize=3&timezone=UTC&apikey=$K" | head -c 400; echo; sleep 9; done
+          curl -s "https://data-api.binance.vision/api/v3/klines?symbol=ETHUSDT&interval=5m&limit=2" | head -c 300; echo
+          curl -s -o /dev/null -w "fapi %{http_code}\n" "https://fapi.binance.com/fapi/v1/klines?symbol=ETHUSDT&interval=5m&limit=2"
