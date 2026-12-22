@@ -1,15 +1,15 @@
 {
  "src": "Twelve Data XAU/USD",
- "now": "2026-12-22T05:10:20.155751+00:00",
- "tw": "12/22 13:10",
- "price": 3597.21,
+ "now": "2026-12-22T05:15:20.307788+00:00",
+ "tw": "12/22 13:15",
+ "price": 3601.63,
  "killzone": null,
  "atr": {
   "D": 102.34,
   "H4": 14.29,
   "H1": 10.56,
   "M15": 7.8,
-  "M5": 4.13
+  "M5": 4.57
  },
  "ema20D": 3710.84,
  "structure": {
@@ -47,45 +47,6 @@
  ],
  "eq": 3662.2,
  "zones": [
-  {
-   "lo": 3587.41,
-   "hi": 3587.41,
-   "lv": [
-    {
-     "tf": "H4",
-     "price": 3587.41,
-     "type": "V",
-     "kind": "吞沒",
-     "miss": 119,
-     "sweep": false,
-     "flipped": false
-    }
-   ],
-   "tfs": [
-    "H4"
-   ],
-   "weight": 3,
-   "mid": 3587.41,
-   "side": "買",
-   "dist_atr": 0.93,
-   "max_miss": 119,
-   "sweep": false,
-   "flip": false,
-   "kinds": [
-    "吞沒"
-   ],
-   "checks": {
-    "順日線結構": false,
-    "順4小時結構": false,
-    "1小時同向或剛轉向": false,
-    "含日線或4小時價位": true,
-    "多週期擁塞（2個以上）": false,
-    "位置對（買在折價、賣在溢價）": true,
-    "空檔夠（5根以上）": true
-   },
-   "score": 3,
-   "of": 7
-  },
   {
    "lo": 3606.03,
    "hi": 3613.17,
@@ -134,7 +95,7 @@
    "weight": 7,
    "mid": 3609.6,
    "side": "賣",
-   "dist_atr": 1.17,
+   "dist_atr": 0.75,
    "max_miss": 13,
    "sweep": true,
    "flip": true,
@@ -151,6 +112,45 @@
     "空檔夠（5根以上）": true
    },
    "score": 6,
+   "of": 7
+  },
+  {
+   "lo": 3587.41,
+   "hi": 3587.41,
+   "lv": [
+    {
+     "tf": "H4",
+     "price": 3587.41,
+     "type": "V",
+     "kind": "吞沒",
+     "miss": 119,
+     "sweep": false,
+     "flipped": false
+    }
+   ],
+   "tfs": [
+    "H4"
+   ],
+   "weight": 3,
+   "mid": 3587.41,
+   "side": "買",
+   "dist_atr": 1.35,
+   "max_miss": 119,
+   "sweep": false,
+   "flip": false,
+   "kinds": [
+    "吞沒"
+   ],
+   "checks": {
+    "順日線結構": false,
+    "順4小時結構": false,
+    "1小時同向或剛轉向": false,
+    "含日線或4小時價位": true,
+    "多週期擁塞（2個以上）": false,
+    "位置對（買在折價、賣在溢價）": true,
+    "空檔夠（5根以上）": true
+   },
+   "score": 3,
    "of": 7
   },
   {
@@ -254,7 +254,7 @@
    "weight": 10,
    "mid": 3620.15,
    "side": "賣",
-   "dist_atr": 2.17,
+   "dist_atr": 1.75,
    "max_miss": 5,
    "sweep": true,
    "flip": true,
@@ -270,56 +270,6 @@
     "含日線或4小時價位": false,
     "多週期擁塞（2個以上）": false,
     "位置對（買在折價、賣在溢價）": false,
-    "空檔夠（5根以上）": true
-   },
-   "score": 4,
-   "of": 7
-  },
-  {
-   "lo": 3567.59,
-   "hi": 3568.05,
-   "lv": [
-    {
-     "tf": "D",
-     "price": 3567.59,
-     "type": "V",
-     "kind": "吞沒",
-     "miss": 16,
-     "sweep": false,
-     "flipped": false
-    },
-    {
-     "tf": "H4",
-     "price": 3568.05,
-     "type": "V",
-     "kind": "缺口",
-     "miss": 150,
-     "sweep": true,
-     "flipped": false
-    }
-   ],
-   "tfs": [
-    "D",
-    "H4"
-   ],
-   "weight": 7,
-   "mid": 3567.82,
-   "side": "買",
-   "dist_atr": 2.78,
-   "max_miss": 150,
-   "sweep": true,
-   "flip": false,
-   "kinds": [
-    "吞沒",
-    "缺口"
-   ],
-   "checks": {
-    "順日線結構": false,
-    "順4小時結構": false,
-    "1小時同向或剛轉向": false,
-    "含日線或4小時價位": true,
-    "多週期擁塞（2個以上）": true,
-    "位置對（買在折價、賣在溢價）": true,
     "空檔夠（5根以上）": true
    },
    "score": 4,
@@ -391,7 +341,7 @@
    "weight": 12,
    "mid": 3633.86,
    "side": "賣",
-   "dist_atr": 3.47,
+   "dist_atr": 3.05,
    "max_miss": 60,
    "sweep": true,
    "flip": true,
@@ -409,6 +359,56 @@
     "空檔夠（5根以上）": true
    },
    "score": 6,
+   "of": 7
+  },
+  {
+   "lo": 3567.59,
+   "hi": 3568.05,
+   "lv": [
+    {
+     "tf": "D",
+     "price": 3567.59,
+     "type": "V",
+     "kind": "吞沒",
+     "miss": 16,
+     "sweep": false,
+     "flipped": false
+    },
+    {
+     "tf": "H4",
+     "price": 3568.05,
+     "type": "V",
+     "kind": "缺口",
+     "miss": 150,
+     "sweep": true,
+     "flipped": false
+    }
+   ],
+   "tfs": [
+    "D",
+    "H4"
+   ],
+   "weight": 7,
+   "mid": 3567.82,
+   "side": "買",
+   "dist_atr": 3.2,
+   "max_miss": 150,
+   "sweep": true,
+   "flip": false,
+   "kinds": [
+    "吞沒",
+    "缺口"
+   ],
+   "checks": {
+    "順日線結構": false,
+    "順4小時結構": false,
+    "1小時同向或剛轉向": false,
+    "含日線或4小時價位": true,
+    "多週期擁塞（2個以上）": true,
+    "位置對（買在折價、賣在溢價）": true,
+    "空檔夠（5根以上）": true
+   },
+   "score": 4,
    "of": 7
   }
  ],
@@ -443,5 +443,5 @@
  ],
  "plan_active": false,
  "open": [],
- "updated": "2026-12-22T05:10:20.155751+00:00"
+ "updated": "2026-12-22T05:15:20.307788+00:00"
 }
