@@ -4,10 +4,6 @@ jobs:
   t:
     runs-on: ubuntu-latest
     steps:
-      - env:
-          K: ${{ secrets.TWELVEDATA_KEY }}
-        run: |
-          for s in "USD/JPY" "NDX" "NAS100" "IXIC" "QQQ" "NQ1!" "US100" "SPX" "ETH/USD"; do
-            echo "== $s"; curl -s "https://api.twelvedata.com/time_series?symbol=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$s")&interval=5min&outputsize=3&timezone=UTC&apikey=$K" | head -c 400; echo; sleep 9; done
-          curl -s "https://data-api.binance.vision/api/v3/klines?symbol=ETHUSDT&interval=5m&limit=2" | head -c 300; echo
-          curl -s -o /dev/null -w "fapi %{http_code}\n" "https://fapi.binance.com/fapi/v1/klines?symbol=ETHUSDT&interval=5m&limit=2"
+      - run: |
+          for s in "NQ=F" "%5ENDX"; do echo "== $s"; curl -s -A "Mozilla/5.0" "https://query1.finance.yahoo.com/v8/finance/chart/$s?interval=5m&range=5d" | python3 -c "import json,sys;j=json.load(sys.stdin)['chart']['result'][0];t=j['timestamp'];print(len(t),t[0],t[-1],j['indicators']['quote'][0]['close'][-3:])"; done
+          curl -s -A "Mozilla/5.0" "https://query1.finance.yahoo.com/v8/finance/chart/NQ=F?interval=5m&range=60d" | python3 -c "import json,sys;j=json.load(sys.stdin)['chart']['result'][0];print('60d',len(j['timestamp']))"
