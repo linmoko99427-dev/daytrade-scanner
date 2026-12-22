@@ -1,4 +1,4 @@
-name: 黃金掃描
+name: 核心策略掃描
 # 一次連續運行約 5 小時 40 分（每 5 分鐘掃描一次），結束前自動啟動下一輪。
 # 每小時的排程是備援：若連續運行中斷，下一個整點附近會重新啟動。
 on:
@@ -22,7 +22,7 @@ jobs:
           python-version: "3.12"
       - name: 安裝套件與中文字型
         run: |
-          pip install -q pandas numpy matplotlib
+          pip install -q pandas numpy
           sudo apt-get install -y -qq fonts-noto-cjk >/dev/null 2>&1 || true
       - name: 設定 git
         run: |
@@ -38,7 +38,7 @@ jobs:
           TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
           ACCOUNT_USD: ${{ vars.ACCOUNT_USD }}
           RISK_PCT: ${{ vars.RISK_PCT }}
-        run: python3 scanner.py --loop 5.65
+        run: python3 core.py --loop 5.65
       - name: 啟動下一輪
         if: always()
         env:

@@ -30,3 +30,10 @@
 - `charts.py`：多週期 K 線圖（`docs/charts/`），供盤前分析與手機網頁使用。
 - `docs/playbook.md`：盤前主觀分析的交易手冊。
 - 行情：GitHub Secrets 設定 `TWELVEDATA_KEY`（Twelve Data 免費金鑰）後使用 XAU/USD 即時報價（有快取，每天約 500 次查詢，在免費額度 800 次內）；也支援 `OANDA_TOKEN`；都沒有設定時暫用幣安 PAXG。
+
+## 核心日內策略版（2026/12/22 起，取代黃金掃描）
+- `core.py`：每 5 分鐘掃描美元/日圓、那斯達克（NQ 期貨）、ETH，規則和回測一致，訊號成立就推播進場價、停損、出場方式和部位大小，並自動記錄模擬交易結果。
+- 手機網頁：`core.html`（同一個 GitHub Pages 網址後面加 `core.html`）。
+- 行情：日圓和那斯達克用 Yahoo Finance，ETH 用幣安公開資料，都不需要金鑰。
+- 帳戶大小和每筆風險：Variables 的 `ACCOUNT_USD`（預設 2500）、`RISK_PCT`（預設 0.25）。
+- 黃金掃描的程式（`scanner.py`、`engine.py`）保留，目前不執行。

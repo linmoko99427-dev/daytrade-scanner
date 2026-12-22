@@ -1,9 +1,0 @@
-name: 行情代號測試
-on: workflow_dispatch
-jobs:
-  t:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          for s in "NQ=F" "%5ENDX"; do echo "== $s"; curl -s -A "Mozilla/5.0" "https://query1.finance.yahoo.com/v8/finance/chart/$s?interval=5m&range=5d" | python3 -c "import json,sys;j=json.load(sys.stdin)['chart']['result'][0];t=j['timestamp'];print(len(t),t[0],t[-1],j['indicators']['quote'][0]['close'][-3:])"; done
-          curl -s -A "Mozilla/5.0" "https://query1.finance.yahoo.com/v8/finance/chart/NQ=F?interval=5m&range=60d" | python3 -c "import json,sys;j=json.load(sys.stdin)['chart']['result'][0];print('60d',len(j['timestamp']))"

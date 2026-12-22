@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>核心日內策略</title>
+<meta name="theme-color" content="#1d2bd8">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="核心策略">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6070,#9ea1b5);--line:light-dark(#dfe1e8,#262a40);--acc:#1d2bd8;--soft:light-dark(#f2f3f8,#181b2c);--up:light-dark(#0b7a55,#3ecf97);--dn:light-dark(#c0362c,#ff7a6e);--warn:light-dark(#9a6400,#f0b74a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--acc);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
+h1{margin:0;font-size:22px}
+.sub{font-size:13px;opacity:.9;margin-top:4px}
+main{padding:12px 14px;display:grid;gap:12px;max-width:760px;margin:0 auto}
+h2{font-size:17px;margin:8px 0 0}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h3{margin:0 0 4px;font-size:16px}
+.mute{color:var(--mute);font-size:14px}
+.up{color:var(--up)}.dn{color:var(--dn)}.warn{color:var(--warn)}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:600;background:var(--soft);margin-left:6px}
+.tag.sig{background:var(--acc);color:#fff}.tag.stop{color:var(--dn)}
+.grid{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px;font-variant-numeric:tabular-nums}
+.grid span:nth-child(odd){color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:500}
+.num{text-align:right}
+</style>
+</head>
+<body>
+<header><h1>核心日內策略</h1><div class="sub" id="upd">載入中…</div></header>
+<main>
+  <div class="card mute">時間都是台灣時間（冬令；3 月到 11 月夏令期間提早 1 小時）。13:00 日圓 Williams 掛單 → 16:00–20:00 倫敦區間 → 21:00 起紐約開盤區間 → 23:30 ETH 檢查 → 01:00 日圓平倉 → 隔天 08:00 那斯達克與 ETH 平倉。</div>
+  <h2>今天的商品狀態</h2>
+  <div id="inst"></div>
+  <h2>各策略</h2>
+  <div id="setups"></div>
+  <h2>模擬交易紀錄</h2>
+  <div class="card"><div id="sum" class="mute"></div><table><thead><tr><th>日期</th><th>策略</th><th>方向</th><th>結果</th><th class="num">R</th></tr></thead><tbody id="jr"></tbody></table></div>
+</main>
+<script>
+const NM={JPY:"美元/日圓",NAS:"那斯達克",ETH:"ETH"}, F={JPY:3,NAS:1,ETH:2};
+const tw=t=>new Date(t).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+const n=(x,N)=>x==null?"—":Number(x).toFixed(F[N]);
+const esc=s=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+async function go(){
+  const v="?t="+Date.now();
+  const b=await (await fetch("core.json"+v)).json();
+  let j=[]; try{j=await (await fetch("core_journal.json"+v)).json()}catch(e){}
+  document.getElementById("upd").textContent="最近更新 "+tw(b.updated)+"（每 5 分鐘）";
+  document.getElementById("inst").innerHTML=Object.entries(b.instruments).map(([N,s])=>`<div class="card"><h3>${NM[N]} ${s.pause?'<span class="tag stop">今天暫停</span>':'<span class="tag">可以做</span>'}</h3>
+   <div class="grid"><span>現價</span><span>${n(s.last,N)}（${tw(s.last_t)}）</span><span>前日高／低</span><span>${n(s.pdh,N)} ／ ${n(s.pdl,N)}</span>
+   <span>日 ATR</span><span>${n(s.atr,N)}</span><span>日線方向</span><span>${s.T1>0?'<span class="up">偏多</span>':'<span class="dn">偏空</span>'}</span>
+   <span>趨勢日比例</span><span>歷史第 ${Math.round(s.trend_pct*100)}% 位置${s.pause?'（超過 67%，暫停）':''}</span></div></div>`).join("");
+  document.getElementById("setups").innerHTML=b.setups.map(s=>{
+    let body="";
+    if(s.status==="訊號"){const r=s.result||{};body=`<div class="grid"><span>方向</span><span class="${s.side>0?'up':'dn'}">${s.side>0?'做多':'做空'}</span><span>進場</span><span>${n(s.entry,s.N)}（${tw(s.t)}）</span><span>停損</span><span>${n(s.stop,s.N)}</span><span>目前</span><span>${r.done?esc(r.why)+'，':'持有中，'}${(r.R??0).toFixed(2)}R</span></div>`}
+    else if(s.orders){const o=s.orders;body=o.buy_stop!=null?`<div class="grid"><span>買進停損單</span><span>${n(o.buy_stop,s.N)}</span><span>賣出停損單</span><span>${n(o.sell_stop,s.N)}</span><span>停損</span><span>${n(o.stop,s.N)}</span></div>`:`<div class="grid"><span>${o.side>0?'做多':'做空'}限價單</span><span>${n(o.limit,s.N)}</span><span>停損</span><span>${n(o.stop,s.N)}</span><span>有效到</span><span>${tw(o.until)}</span></div>`}
+    else if(s.levels){body=`<div class="grid"><span>上緣</span><span>${n(s.levels.up,s.N)}</span><span>下緣</span><span>${n(s.levels.dn,s.N)}</span></div>`}
+    return `<div class="card"><h3>${esc(s.name)}<span class="tag ${s.status==='訊號'?'sig':(s.status==='暫停'?'stop':'')}">${esc(s.status)}</span></h3>${body}<div class="mute">${esc(s.why||"")}</div></div>`}).join("");
+  const tot=j.reduce((a,x)=>a+x.R,0), win=j.filter(x=>x.R>0).length;
+  document.getElementById("sum").textContent=j.length?`共 ${j.length} 筆，合計 ${tot.toFixed(2)}R，賺錢 ${win} 筆（每筆風險 0.25% 時約 ${(tot*0.25).toFixed(1)}%）`:"還沒有完成的交易";
+  document.getElementById("jr").innerHTML=j.slice().reverse().map(x=>`<tr><td>${x.day.slice(5)}</td><td>${esc(x.name)}</td><td class="${x.side>0?'up':'dn'}">${x.side>0?'多':'空'}</td><td>${esc(x.why)}</td><td class="num ${x.R>0?'up':'dn'}">${x.R.toFixed(2)}</td></tr>`).join("");
+}
+go(); setInterval(go,60000);
+</script>
+</body>
+</html>
