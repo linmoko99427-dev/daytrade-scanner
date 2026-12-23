@@ -199,19 +199,26 @@ def eval_day(S, z, st, today):
     if S["rng"] == "pd":
         w = w[~((w.nym >= 720) & (w.nym < 1020))]
     prev_c = None
+    stop_entry = S["kind"] == "brk" and not S.get("close_entry")          # 突破類：和回測一樣，在區間邊緣掛突破單（碰到就成交）
     for t, r in d.iterrows():
         pc = prev_c; prev_c = r.c
         if t not in w.index or pc is None:
             continue
-        s = 1 if (r.c > LH and pc <= LH) else (-1 if (r.c < LL and pc >= LL) else 0)
+        if stop_entry:
+            up = r.h > LH and r.o <= LH; dn = r.l < LL and r.o >= LL
+            if up == dn:
+                continue
+            s = 1 if up else -1
+        else:
+            s = 1 if (r.c > LH and pc <= LH) else (-1 if (r.c < LL and pc >= LL) else 0)
         if s == 0:
             continue
         if S.get("trend") == "T2" and r.T2 != s:
-            return dict(status="不做", why="突破方向和 1 小時趨勢相反")
+            continue
         k = d.index.get_loc(t)
-        if S.get("vol_max") and d.vr.iloc[k] > S["vol_max"]:
+        if S.get("vol_max") and d.vr.iloc[max(k - 1, 0)] > S["vol_max"]:
             return dict(status="不做", why="進場前 1 小時波動太大，依過濾規則不做")
-        if S.get("moved_max") and (r.c - d.o.iloc[0]) * s / atr > S["moved_max"]:
+        if S.get("moved_max") and (pc - d.o.iloc[0]) * s / atr > S["moved_max"]:
             return dict(status="不做", why="今天已經往突破方向走太多，依過濾規則不做")
         ctx = dict(T1=st["T1"], T2=_i(r.T2), trend_pct=st["trend_pct"], LH=LH, LL=LL, vr=_f(d.vr.iloc[k]),
                    moved=round(float((r.c - d.o.iloc[0]) * s / atr), 3), width=None if S["rng"] == "pd" else round((LH - LL) / atr, 3))
@@ -219,12 +226,19 @@ def eval_day(S, z, st, today):
             lv = (LH if s == 1 else LL) - s * S["off"] * atr
             out = retest_track(S, d, k, s, lv, atr, t); out["ctx"] = ctx
             return out
-        if k + 1 >= len(d):
-            return dict(status="訊號", t=str(t), side=s, entry=float(r.c), stop=None, pending=True, LH=LH, LL=LL)
-        e = float(d.o.iloc[k + 1]); sd = (e - (LL if s == 1 else LH)) * s if S["stop"] == "other" else S["stop"] * atr
-        return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * sd, tp=S["tp"], be=S["be"], exit=S["exit"], fill_bar=str(d.index[k + 1]), ctx=ctx)
+        if not stop_entry:
+            if k + 1 >= len(d):
+                return dict(status="訊號", t=str(t), side=s, entry=float(r.c), stop=None, pending=True, LH=LH, LL=LL)
+            e = float(d.o.iloc[k + 1]); sd = (e - (LL if s == 1 else LH)) * s if S["stop"] == "other" else S["stop"] * atr
+            return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * sd, tp=S["tp"], be=S["be"], exit=S["exit"], fill_bar=str(d.index[k + 1]), ctx=ctx)
+        e = float(LH if s == 1 else LL); sd = (LH - LL) if S["stop"] == "other" else S["stop"] * atr
+        return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * sd, tp=S["tp"], be=S["be"], exit=S["exit"], fill_bar=str(t), ctx=ctx)
     if len(w) and d.index[-1] > w.index[-1]:
         return dict(status="不做", why="時段內沒有突破")
+    if S["kind"] == "brk":
+        sd = (LH - LL) if S["stop"] == "other" else S["stop"] * atr
+        return dict(status="掛單中", levels=dict(up=LH, dn=LL), orders=dict(buy_stop=LH, sell_stop=LL, buy_sl=LH - sd, sell_sl=LL + sd),
+                    why="在區間高點掛買進突破單、低點掛賣出突破單，觸發一張就取消另一張")
     return dict(status="等待", levels=dict(up=LH, dn=LL), why="收盤突破區間就進場")
 
 
@@ -412,6 +426,11 @@ def scan(now=None, push=True):
                        f"買進停損單 {o['buy_stop']:.{f}f}／賣出停損單 {o['sell_stop']:.{f}f}\n停損：{o['stop']:.{f}f}（今天開盤價）\n"
                        f"出場：漲到 1R 後移到保本、紐約 12:00（台灣 01:00）平倉；沒觸發就在那時取消\n"
                        + size_line(N, o["buy_stop"], o["stop"]))
+            elif S["kind"] == "brk":
+                msg = (f"📌 <b>{S['name']}</b>：掛兩張突破單（觸發一張就取消另一張）\n"
+                       f"買進停損單 {o['buy_stop']:.{f}f}（停損 {o['buy_sl']:.{f}f}）\n賣出停損單 {o['sell_stop']:.{f}f}（停損 {o['sell_sl']:.{f}f}）\n"
+                       f"出場：{exit_text(dict(exit=S['exit'], tp=S['tp'], be=S['be']))}\n"
+                       + size_line(N, o["buy_stop"], o["buy_sl"]))
             else:
                 msg = (f"📌 <b>{S['name']}</b>：{'做多' if o['side'] == 1 else '做空'}限價單 {o['limit']:.{f}f}\n停損 {o['stop']:.{f}f}，"
                        f"{tw(o['until'])} 前沒成交就取消；成交後抱到隔天台灣 08:00\n" + size_line(N, o["limit"], o["stop"]))
