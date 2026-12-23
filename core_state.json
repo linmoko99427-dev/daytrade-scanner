@@ -50,7 +50,8 @@
      "LH": 161.79574661254884,
      "LL": 161.48425216674804
     }
-   }
+   },
+   "closed": true
   },
   "2026-12-23:JP": {
    "sent": true,
@@ -74,7 +75,8 @@
      "moved": 0.126,
      "width": null
     }
-   }
+   },
+   "closed": true
   },
   "2026-12-23:JL": {
    "sent": true,
@@ -99,7 +101,8 @@
      "width": 0.138
     }
    },
-   "be_sent": true
+   "be_sent": true,
+   "closed": true
   },
   "2026-12-23:JN": {
    "sent": true,
@@ -123,7 +126,8 @@
      "moved": 0.207,
      "width": 0.089
     }
-   }
+   },
+   "closed": true
   }
  }
 }
