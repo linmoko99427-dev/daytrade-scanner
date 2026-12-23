@@ -37,3 +37,4 @@
 - 行情：日圓和那斯達克用 Yahoo Finance，ETH 用幣安公開資料，都不需要金鑰。
 - 帳戶大小和每筆風險：Variables 的 `ACCOUNT_USD`（預設 2500）、`RISK_PCT`（預設 0.25）。
 - 黃金掃描的程式（`scanner.py`、`engine.py`）保留，目前不執行。
+- 策略分區與復盤（2026/12/23 起）：`core.html#all` 看每個策略的成績和資金曲線，點進策略可以看每筆訂單的復盤（分類、規則檢查、持倉過程、出場後走勢、5 分鐘 K 線圖）和每日狀態。復盤程式在 `review.py`，回測基準在 `docs/core_baseline.json`，`backfill.py` 用最近約 60 天資料產生「回放」紀錄。

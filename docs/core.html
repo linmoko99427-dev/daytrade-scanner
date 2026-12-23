@@ -29,44 +29,108 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
 th{color:var(--mute);font-weight:500}
 .num{text-align:right}
+.tabs{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:10px 14px;border-bottom:1px solid var(--line);z-index:2;overflow-x:auto}
+.tabs a{flex-shrink:0;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:99px;padding:5px 14px;font-size:15px;text-decoration:none;white-space:nowrap}
+.tabs a.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.view{display:none;gap:12px}.view.on{display:grid}
+a.card{color:inherit;text-decoration:none;display:block}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.kpi div{background:var(--soft);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--mute)}
+.kpi b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+details{border-bottom:1px solid var(--line);padding:8px 0}
+details:last-child{border:0}
+summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;font-size:15px;font-variant-numeric:tabular-nums}
+summary::-webkit-details-marker{display:none}
+summary .r{margin-left:auto;font-weight:700}
+.rv{font-size:14px;margin-top:6px;display:grid;gap:6px}
+.rv img{width:100%;border-radius:8px;border:1px solid var(--line)}
+.chk{margin:0;padding-left:0;list-style:none}
+.chk li{margin:2px 0}
+.src{font-size:11px;padding:0 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+svg.eq{width:100%;height:120px}
+.daylog{font-size:13px;display:grid;grid-template-columns:auto auto 1fr;gap:2px 10px}
 </style>
 </head>
 <body>
 <header><h1>核心日內策略</h1><div class="sub" id="upd">載入中…</div></header>
+<nav class="tabs" id="tabs"></nav>
 <main>
+ <section class="view" id="v-today">
   <div class="card mute">時間都是台灣時間（冬令；3 月到 11 月夏令期間提早 1 小時）。13:00 日圓 Williams 掛單 → 16:00–20:00 倫敦區間 → 21:00 起紐約開盤區間 → 23:30 ETH 檢查 → 01:00 日圓平倉 → 隔天 08:00 那斯達克與 ETH 平倉。</div>
-  <h2>今天的商品狀態</h2>
-  <div id="inst"></div>
-  <h2>各策略</h2>
-  <div id="setups"></div>
-  <h2>模擬交易紀錄</h2>
-  <div class="card"><div id="sum" class="mute"></div><table><thead><tr><th>日期</th><th>策略</th><th>方向</th><th>結果</th><th class="num">R</th></tr></thead><tbody id="jr"></tbody></table></div>
+  <h2>今天的商品狀態</h2><div id="inst"></div>
+  <h2>各策略今天的狀態</h2><div id="setups"></div>
+ </section>
+ <section class="view" id="v-all">
+  <div class="card mute">每個策略的訂單紀錄和復盤。「即時」是掃描器上線後的推播；「回放」是用上線前約 60 天的資料，照同樣規則重跑一次的結果，方便先熟悉每個策略的樣子。</div>
+  <div id="cards"></div>
+ </section>
+ <section class="view" id="v-one"><div id="one"></div></section>
 </main>
 <script>
 const NM={JPY:"美元/日圓",NAS:"那斯達克",ETH:"ETH"}, F={JPY:3,NAS:1,ETH:2};
+const RULE={
+ JW:"台灣 13:00 以開盤價為基準，上下各加「前一天高低差 × 0.35」掛兩張突破單，觸發一張就取消另一張。停損在開盤價，漲到 1R 後移到保本，01:00 平倉。",
+ JP:"5 分鐘收盤突破前一天高點或低點就進場，停損放在前一天區間另一邊，1R 後保本，01:00 平倉。當天已經往同方向走超過 0.23 倍日 ATR 就不做。",
+ JL:"記錄 16:00–20:00 的高低點，21:00–01:00 收盤突破就進場，停損在區間另一邊，1R 後保本，01:00 平倉。區間超過 0.43 倍日 ATR、或進場前 1 小時波動超過平常 1.29 倍就不做。",
+ JN:"記錄 21:00–21:30 的高低點（不超過 0.15 倍日 ATR），22:30 前收盤突破就進場，停損 0.5 倍日 ATR，停利 2R，01:00 平倉。",
+ N1:"記錄 21:00–21:30 的高低點（不超過 0.3 倍日 ATR），22:30 前收盤突破就進場，停損在區間另一邊，1R 後保本，抱到隔天 08:00。",
+ N2:"記錄 21:00–22:00 的高低點（不超過 0.3 倍日 ATR），23:00 前收盤突破就進場，停損在區間另一邊，1R 後保本，抱到隔天 08:00。",
+ N3:"記錄 16:00–16:30 的高低點（不超過 0.15 倍日 ATR），突破後不追價，在區間邊緣掛限價單等回踩（3 小時內有效），只順 1 小時趨勢。停損 0.5 倍日 ATR，抱到隔天 08:00。",
+ EN:"23:30 檢查一次：價格超出過去 14 天同時間的平均波動範圍、且在當天平均價同一側就順勢進場，只做順日線方向。停損 1.5 倍平均波動，隔天 08:00 平倉。"};
 const tw=t=>new Date(t).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
 const n=(x,N)=>x==null?"—":Number(x).toFixed(F[N]);
 const esc=s=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-async function go(){
-  const v="?t="+Date.now();
-  const b=await (await fetch("core.json"+v)).json();
-  let j=[]; try{j=await (await fetch("core_journal.json"+v)).json()}catch(e){}
-  document.getElementById("upd").textContent="最近更新 "+tw(b.updated)+"（每 5 分鐘）";
-  document.getElementById("inst").innerHTML=Object.entries(b.instruments).map(([N,s])=>`<div class="card"><h3>${NM[N]} ${s.pause?'<span class="tag stop">今天暫停</span>':'<span class="tag">可以做</span>'}</h3>
+const pct=x=>x==null?"—":Math.round(x*100)+"%";
+const sgn=x=>(x>0?"+":"")+x.toFixed(2);
+let B={},J=[],DAYS={},BASE={};
+function stats(t){const R=t.map(x=>x.R),s=R.reduce((a,b)=>a+b,0);return{n:t.length,win:t.length?R.filter(r=>r>0).length/t.length:null,avg:t.length?s/t.length:null,sum:s}}
+function eq(t){if(t.length<2)return"";let c=0;const p=t.map(x=>c+=x.R),mn=Math.min(0,...p),mx=Math.max(0,...p),W=600,H=120,y=v=>H-6-(v-mn)/((mx-mn)||1)*(H-12);
+ const pts=p.map((v,i)=>`${(i/(p.length-1))*W},${y(v)}`).join(" ");
+ return `<svg class="eq" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" opacity=".25" stroke-dasharray="4"/><polyline points="${pts}" fill="none" stroke="#1d2bd8" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+function kpis(st,base){return `<div class="kpi"><div>筆數<b>${st.n}</b></div><div>勝率<b>${pct(st.win)}</b></div><div>每筆<b>${st.avg==null?"—":sgn(st.avg)+"R"}</b></div><div>合計<b>${sgn(st.sum)}R</b></div></div>`+
+ (base&&base.avgR!=null?`<div class="mute" style="margin-top:4px">回測基準（2022–2026）：勝率 ${pct(base.win)}、每筆 ${sgn(base.avgR)}R、每月約 ${base.per_month} 筆</div>`:"")}
+function rvHTML(x){const r=x.review||{},p=x.path||{};const li=a=>a.map(c=>`<li>${c.ok?"✅":"❌"} ${esc(c.name)} <span class="mute">${esc(c.note)}</span></li>`).join("");
+ return `<div class="rv"><div><b>${esc(r.kind||"")}</b>：${esc(r.text||"")}</div>
+ <div class="grid"><span>進場</span><span>${n(x.entry,x.N)}（${tw(x.fill)}）</span><span>停損</span><span>${n(x.stop,x.N)}</span><span>出場</span><span>${esc(x.why)}（${tw(x.exit_t)}）</span><span>過程</span><span>${esc(r.process||"")}</span></div>
+ ${(r.checks||[]).length?`<div>規則檢查<ul class="chk">${li(r.checks)}</ul></div>`:""}
+ ${(r.info||[]).length?`<div class="mute">參考資訊（不是規則）<ul class="chk">${(r.info).map(c=>`<li>${esc(c.name)}：${c.ok?"是":"否"} ${esc(c.note)}</li>`).join("")}</ul></div>`:""}
+ ${r.after?`<div>出場後：${esc(r.after)}</div>`:""}
+ ${x.chart?`<img loading="lazy" src="${x.chart}" alt="${esc(x.name)} K 線圖">`:""}
+ <div class="mute">自我檢查：${(r.lessons||[]).map(esc).join("　")}</div></div>`}
+function trow(x){return `<details><summary><span>${x.day.slice(5)}</span><span class="${x.side>0?"up":"dn"}">${x.side>0?"多":"空"}</span><span>${esc((x.review||{}).kind||x.why)}</span><span class="src">${esc(x.source||"即時")}</span><span class="r ${x.R>0?"up":"dn"}">${sgn(x.R)}R</span></summary>${rvHTML(x)}</details>`}
+function today(){
+ document.getElementById("inst").innerHTML=Object.entries(B.instruments).map(([N,s])=>`<div class="card"><h3>${NM[N]} ${s.pause?'<span class="tag stop">今天暫停</span>':'<span class="tag">可以做</span>'}</h3>
    <div class="grid"><span>現價</span><span>${n(s.last,N)}（${tw(s.last_t)}）</span><span>前日高／低</span><span>${n(s.pdh,N)} ／ ${n(s.pdl,N)}</span>
    <span>日 ATR</span><span>${n(s.atr,N)}</span><span>日線方向</span><span>${s.T1>0?'<span class="up">偏多</span>':'<span class="dn">偏空</span>'}</span>
    <span>趨勢日比例</span><span>歷史第 ${Math.round(s.trend_pct*100)}% 位置${s.pause?'（超過 67%，暫停）':''}</span></div></div>`).join("");
-  document.getElementById("setups").innerHTML=b.setups.map(s=>{
-    let body="";
-    if(s.status==="訊號"){const r=s.result||{};body=`<div class="grid"><span>方向</span><span class="${s.side>0?'up':'dn'}">${s.side>0?'做多':'做空'}</span><span>進場</span><span>${n(s.entry,s.N)}（${tw(s.t)}）</span><span>停損</span><span>${n(s.stop,s.N)}</span><span>目前</span><span>${r.done?esc(r.why)+'，':'持有中，'}${(r.R??0).toFixed(2)}R</span></div>`}
-    else if(s.orders){const o=s.orders;body=o.buy_stop!=null?`<div class="grid"><span>買進停損單</span><span>${n(o.buy_stop,s.N)}</span><span>賣出停損單</span><span>${n(o.sell_stop,s.N)}</span><span>停損</span><span>${n(o.stop,s.N)}</span></div>`:`<div class="grid"><span>${o.side>0?'做多':'做空'}限價單</span><span>${n(o.limit,s.N)}</span><span>停損</span><span>${n(o.stop,s.N)}</span><span>有效到</span><span>${tw(o.until)}</span></div>`}
-    else if(s.levels){body=`<div class="grid"><span>上緣</span><span>${n(s.levels.up,s.N)}</span><span>下緣</span><span>${n(s.levels.dn,s.N)}</span></div>`}
-    return `<div class="card"><h3>${esc(s.name)}<span class="tag ${s.status==='訊號'?'sig':(s.status==='暫停'?'stop':'')}">${esc(s.status)}</span></h3>${body}<div class="mute">${esc(s.why||"")}</div></div>`}).join("");
-  const tot=j.reduce((a,x)=>a+x.R,0), win=j.filter(x=>x.R>0).length;
-  document.getElementById("sum").textContent=j.length?`共 ${j.length} 筆，合計 ${tot.toFixed(2)}R，賺錢 ${win} 筆（每筆風險 0.25% 時約 ${(tot*0.25).toFixed(1)}%）`:"還沒有完成的交易";
-  document.getElementById("jr").innerHTML=j.slice().reverse().map(x=>`<tr><td>${x.day.slice(5)}</td><td>${esc(x.name)}</td><td class="${x.side>0?'up':'dn'}">${x.side>0?'多':'空'}</td><td>${esc(x.why)}</td><td class="num ${x.R>0?'up':'dn'}">${x.R.toFixed(2)}</td></tr>`).join("");
-}
-go(); setInterval(go,60000);
+ document.getElementById("setups").innerHTML=B.setups.map(s=>{let body="";
+  if(s.status==="訊號"){const r=s.result||{};body=`<div class="grid"><span>方向</span><span class="${s.side>0?'up':'dn'}">${s.side>0?'做多':'做空'}</span><span>進場</span><span>${n(s.entry,s.N)}（${tw(s.t)}）</span><span>停損</span><span>${n(s.stop,s.N)}</span><span>目前</span><span>${r.done?esc(r.why)+'，':'持有中，'}${(r.R??0).toFixed(2)}R</span></div>`}
+  else if(s.orders){const o=s.orders;body=o.buy_stop!=null?`<div class="grid"><span>買進停損單</span><span>${n(o.buy_stop,s.N)}</span><span>賣出停損單</span><span>${n(o.sell_stop,s.N)}</span><span>停損</span><span>${n(o.stop,s.N)}</span></div>`:`<div class="grid"><span>${o.side>0?'做多':'做空'}限價單</span><span>${n(o.limit,s.N)}</span><span>停損</span><span>${n(o.stop,s.N)}</span><span>有效到</span><span>${tw(o.until)}</span></div>`}
+  else if(s.levels){body=`<div class="grid"><span>上緣</span><span>${n(s.levels.up,s.N)}</span><span>下緣</span><span>${n(s.levels.dn,s.N)}</span></div>`}
+  return `<a class="card" href="#${s.id}"><h3>${esc(s.name)}<span class="tag ${s.status==='訊號'?'sig':(s.status==='暫停'?'stop':'')}">${esc(s.status)}</span></h3>${body}<div class="mute">${esc(s.why||"")}</div></a>`}).join("")}
+function all(){document.getElementById("cards").innerHTML=B.setups.map(s=>{const t=J.filter(x=>x.id===s.id);const st=stats(t);
+ return `<a class="card" href="#${s.id}"><h3>${esc(s.name)}</h3>${kpis(st,BASE[s.id])}${eq(t)}</a>`}).join("")}
+function one(id){const s=B.setups.find(x=>x.id===id); if(!s)return; const t=J.filter(x=>x.id===id), st=stats(t), live=t.filter(x=>(x.source||"即時")==="即時");
+ const kinds={};t.forEach(x=>{const k=(x.review||{}).kind||x.why;kinds[k]=(kinds[k]||0)+1});
+ const dl=Object.values(DAYS).filter(d=>d.id===id).slice(-30).reverse();
+ document.getElementById("one").innerHTML=`<div class="card"><h3>${esc(s.name)}</h3><div class="mute">${RULE[id]||""}</div></div>
+ <div class="card"><h3>成績（即時＋回放）</h3>${kpis(st,BASE[id])}${eq(t)}<div class="mute">即時 ${live.length} 筆，合計 ${sgn(stats(live).sum)}R</div></div>
+ <div class="card"><h3>復盤分類</h3><div class="grid">${Object.entries(kinds).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span>${esc(k)}</span><span>${v} 筆</span>`).join("")}</div></div>
+ <div class="card"><h3>訂單與復盤</h3>${t.slice().reverse().map(trow).join("")||'<div class="mute">還沒有訂單</div>'}</div>
+ <div class="card"><h3>最近 30 天每日狀態</h3><div class="daylog">${dl.map(d=>`<span>${d.day.slice(5)}</span><span>${esc(d.status)}</span><span class="mute">${esc(d.why)}</span>`).join("")}</div></div>`}
+function route(){const h=location.hash.slice(1)||"today";const ids=(B.setups||[]).map(s=>s.id);
+ const v=ids.includes(h)?"one":(h==="all"?"all":"today");
+ document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));
+ document.getElementById("tabs").innerHTML=`<a href="#today" class="${v==="today"?"on":""}">今天</a><a href="#all" class="${v==="all"?"on":""}">策略分區</a>`+(B.setups||[]).map(s=>`<a href="#${s.id}" class="${h===s.id?"on":""}">${esc(s.name.replace("（","(").replace("）",")"))}</a>`).join("");
+ if(v==="one")one(h); window.scrollTo(0,0)}
+async function go(first){const v="?t="+Date.now();
+ B=await (await fetch("core.json"+v)).json();
+ try{J=await (await fetch("core_journal.json"+v)).json()}catch(e){J=[]}
+ try{DAYS=await (await fetch("core_days.json"+v)).json()}catch(e){DAYS={}}
+ try{BASE=await (await fetch("core_baseline.json"+v)).json()}catch(e){BASE={}}
+ document.getElementById("upd").textContent="最近更新 "+tw(B.updated)+"（每 5 分鐘）";
+ today(); all(); if(first)route(); else if(document.getElementById("v-one").classList.contains("on")&&!document.querySelector("details[open]"))one(location.hash.slice(1))}
+window.addEventListener("hashchange",route); go(true); setInterval(()=>go(false),120000);
 </script>
 </body>
 </html>

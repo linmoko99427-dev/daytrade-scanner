@@ -22,7 +22,7 @@ jobs:
           python-version: "3.12"
       - name: 安裝套件與中文字型
         run: |
-          pip install -q pandas numpy
+          pip install -q pandas numpy matplotlib
           sudo apt-get install -y -qq fonts-noto-cjk >/dev/null 2>&1 || true
       - name: 設定 git
         run: |

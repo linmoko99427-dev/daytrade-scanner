@@ -14,6 +14,7 @@ DOCS = os.path.join(ROOT, "docs")
 CSTATE = os.path.join(ROOT, "core_state.json")
 CJOURNAL = os.path.join(DOCS, "core_journal.json")
 CBOARD = os.path.join(DOCS, "core.json")
+CDAYS = os.path.join(DOCS, "core_days.json")
 ACCOUNT = float(os.environ.get("ACCOUNT_USD") or 2500)
 RISK = float(os.environ.get("RISK_PCT") or 0.25)
 PAGE = os.environ.get("PAGE_URL", "https://linmoko99427-dev.github.io/daytrade-scanner/") + "core.html"
@@ -154,7 +155,8 @@ def eval_day(S, z, st, today):
                 return dict(status="不做", why="同一根 K 線上下都觸發，這天不做")
             if u or v:
                 s = 1 if u else -1; lv = up if u else dn; e = max(r.o, lv) if s == 1 else min(r.o, lv)
-                return dict(status="訊號", t=str(t), side=s, entry=e, stop=O, tp=0, be=S["be"], exit=S["exit"], fill_bar=str(t))
+                ctx = dict(T1=st["T1"], T2=_i(r.T2), trend_pct=st["trend_pct"], LH=up, LL=dn)
+                return dict(status="訊號", t=str(t), side=s, entry=e, stop=O, tp=0, be=S["be"], exit=S["exit"], fill_bar=str(t), ctx=ctx)
         return dict(status="掛單中", orders=dict(buy_stop=up, sell_stop=dn, stop=O), why="上下兩張突破單，觸發一張就取消另一張，紐約 12:00（台灣 01:00）沒觸發就取消")
     if S["kind"] == "noise":
         dd = d[(d.nym >= S["S"]) & (d.nym < 960)]
@@ -176,7 +178,8 @@ def eval_day(S, z, st, today):
         if len(dd) <= S["chk"] + 1:
             return dict(status="等待", why="下一根開盤進場")
         e = float(dd.o.iloc[S["chk"] + 1]); t = dd.index[S["chk"] + 1]
-        return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * S["sig_stop"] * sig * O, tp=0, be=0, exit="tw08", fill_bar=str(t))
+        ctx = dict(T1=st["T1"], trend_pct=st["trend_pct"], LH=up, LL=dn)
+        return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * S["sig_stop"] * sig * O, tp=0, be=0, exit="tw08", fill_bar=str(t), ctx=ctx)
     # 區間類
     if S["rng"] == "pd":
         LH, LL = st["pdh"], st["pdl"]
@@ -210,16 +213,27 @@ def eval_day(S, z, st, today):
             return dict(status="不做", why="進場前 1 小時波動太大，依過濾規則不做")
         if S.get("moved_max") and (r.c - d.o.iloc[0]) * s / atr > S["moved_max"]:
             return dict(status="不做", why="今天已經往突破方向走太多，依過濾規則不做")
+        ctx = dict(T1=st["T1"], T2=_i(r.T2), trend_pct=st["trend_pct"], LH=LH, LL=LL, vr=_f(d.vr.iloc[k]),
+                   moved=round(float((r.c - d.o.iloc[0]) * s / atr), 3), width=None if S["rng"] == "pd" else round((LH - LL) / atr, 3))
         if S["kind"] == "retest":
             lv = (LH if s == 1 else LL) - s * S["off"] * atr
-            return retest_track(S, d, k, s, lv, atr, t)
+            out = retest_track(S, d, k, s, lv, atr, t); out["ctx"] = ctx
+            return out
         if k + 1 >= len(d):
             return dict(status="訊號", t=str(t), side=s, entry=float(r.c), stop=None, pending=True, LH=LH, LL=LL)
         e = float(d.o.iloc[k + 1]); sd = (e - (LL if s == 1 else LH)) * s if S["stop"] == "other" else S["stop"] * atr
-        return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * sd, tp=S["tp"], be=S["be"], exit=S["exit"], fill_bar=str(d.index[k + 1]))
+        return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * sd, tp=S["tp"], be=S["be"], exit=S["exit"], fill_bar=str(d.index[k + 1]), ctx=ctx)
     if len(w) and d.index[-1] > w.index[-1]:
         return dict(status="不做", why="時段內沒有突破")
     return dict(status="等待", levels=dict(up=LH, dn=LL), why="收盤突破區間就進場")
+
+
+def _i(x):
+    return None if x is None or (isinstance(x, float) and math.isnan(x)) else int(x)
+
+
+def _f(x):
+    return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(float(x), 3)
 
 
 def retest_track(S, d, k, s, lv, atr, t):
@@ -268,16 +282,16 @@ def follow(sig, z, N):
     after = z[z.index >= pd.Timestamp(sig["fill_bar"])]
     for t, r in after.iterrows():
         if t >= xt:
-            return dict(done=True, R=(r.o - e) * s / risk, why="時間出場", t=str(t), moved=moved)
+            return dict(done=True, R=(r.o - e) * s / risk, why="時間出場", t=str(t), moved=moved, xt=str(xt))
         first = t == pd.Timestamp(sig["fill_bar"])
         if (s == 1 and r.l <= stp) or (s == -1 and r.h >= stp):
             px = stp if first else (min(r.o, stp) if s == 1 else max(r.o, stp))
-            return dict(done=True, R=(px - e) * s / risk, why="保本出場" if moved else "停損", t=str(t), moved=moved)
+            return dict(done=True, R=(px - e) * s / risk, why="保本出場" if moved else "停損", t=str(t), moved=moved, xt=str(xt))
         if first and not sig.get("limit"):
             pass
         fav = (r.h - e) * s if s == 1 else (e - r.l)
         if tp and fav >= tp * risk:
-            return dict(done=True, R=float(tp), why="停利", t=str(t), moved=moved)
+            return dict(done=True, R=float(tp), why="停利", t=str(t), moved=moved, xt=str(xt))
         if sig.get("be") and not moved and fav >= sig["be"] * risk:
             stp = e; moved = True
     last = float(z.c.iloc[-1]) if len(z) else e
@@ -385,10 +399,12 @@ def scan(now=None, push=True):
                 send(f"🛡️ {S['name']}：已漲到 1R，停損移到進場價 {rec['sig']['entry']:.{FMT[N]}f}", title=S["name"]); rec["be_sent"] = True
             if res["done"] and not rec.get("closed"):
                 rec["closed"] = True
-                journal.append(dict(day=key, id=S["id"], name=S["name"], N=N, side=rec["sig"]["side"], entry=rec["sig"]["entry"],
-                                    stop=rec["sig"]["stop"], t=rec["sig"]["t"], exit_t=res["t"], why=res["why"], R=round(float(res["R"]), 2)))
+                j = close_entry(S, rec["sig"], res, Z[N], key, "即時")
+                journal.append(j)
                 if push:
-                    send(f"{'✅' if res['R'] > 0 else '❌'} {S['name']}：{res['why']}，{res['R']:+.2f}R", title=S["name"])
+                    rv = j.get("review") or {}
+                    send(f"{'✅' if res['R'] > 0 else '❌'} {S['name']}：{res['why']}，{res['R']:+.2f}R\n"
+                         f"復盤：{rv.get('kind', '')}｜{rv.get('text', '')}\n詳細和 K 線圖：{PAGE}#{S['id']}", title=S["name"])
         elif sig["status"] == "掛單中" and push and not rec.get("order_sent"):
             o = sig["orders"]; f = FMT[N]
             if S["kind"] == "williams":
@@ -403,8 +419,36 @@ def scan(now=None, push=True):
         board["setups"].append(row)
     # 只保留最近 5 天的狀態
     state["sig"] = {k: v for k, v in state.get("sig", {}).items() if k[:10] >= f"{today - pd.Timedelta(days=5):%Y-%m-%d}"}
-    save(CSTATE, state); save(CJOURNAL, journal[-500:]); save(CBOARD, board)
+    save(CSTATE, state); save(CJOURNAL, journal[-1000:]); save(CBOARD, board); log_days(key, board)
     return board
+
+
+def close_entry(S, sig, res, z, key, source):
+    """平倉後建立訂單紀錄：結果、進場前狀態、持倉過程、復盤、K 線圖"""
+    import review
+    j = dict(day=key, id=S["id"], name=S["name"], N=S["N"], side=sig["side"], entry=sig["entry"], stop=sig["stop"], tp=sig.get("tp") or 0,
+             t=sig["t"], fill=sig["fill_bar"], exit_t=res["t"], why=res["why"], R=round(float(res["R"]), 2), source=source, ctx=sig.get("ctx", {}))
+    try:
+        ps = review.path_stats(sig, z, res); j["path"] = ps
+        j["review"] = review.make(S, sig, res, sig.get("ctx", {}), ps)
+        j["chart"] = review.chart(S, sig, res, z, sig.get("ctx", {}), f"{key}_{S['id']}.png")
+    except Exception as e:
+        print("復盤失敗:", repr(e), file=sys.stderr)
+    return j
+
+
+def day_why(r):
+    if r.get("status") == "訊號" and r.get("side"):
+        return f"{'做多' if r['side'] > 0 else '做空'}，進場約 {r['entry']:.{FMT.get(r.get('N'), 2)}f}"
+    return r.get("why", "")
+
+
+def log_days(key, board, source="即時"):
+    days = load(CDAYS, {})
+    for r in board["setups"]:
+        days[f"{key}:{r['id']}"] = dict(day=key, id=r["id"], status=r.get("status"), why=day_why(r), source=source)
+    keep = sorted({k[:10] for k in days})[-90:]
+    save(CDAYS, {k: v for k, v in sorted(days.items()) if k[:10] in keep})
 
 
 def loop(hours):
@@ -414,7 +458,7 @@ def loop(hours):
         try:
             import subprocess as sp
             sp.run(["git", "pull", "--rebase", "-q", "-X", "theirs"], cwd=ROOT, capture_output=True)
-            scan(); scanner.commit([CSTATE, CJOURNAL, CBOARD], "核心掃描更新")
+            scan(); scanner.commit([CSTATE, CJOURNAL, CBOARD, CDAYS, os.path.join(DOCS, "reviews")], "核心掃描更新")
         except Exception as e:
             print("本輪失敗:", repr(e), file=sys.stderr)
         nxt = (time.time() // 300 + 1) * 300 + 25

@@ -1,0 +1,98 @@
+{
+ "EN": {
+  "n": 211,
+  "per_month": 3.6,
+  "win": 0.346,
+  "avgR": 0.593,
+  "stop_share": 0.588,
+  "fake_share": 0.226,
+  "giveback_share": 0.573,
+  "big_share": 0.928,
+  "avg_win": 3.62,
+  "avg_loss": -1.01,
+  "hold_med": 239
+ },
+ "JL": {
+  "n": 423,
+  "per_month": 7.2,
+  "win": 0.456,
+  "avgR": 0.266,
+  "stop_share": 0.225,
+  "fake_share": 0.537,
+  "giveback_share": 0.179,
+  "big_share": 0.643,
+  "avg_win": 1.28,
+  "avg_loss": -0.59,
+  "hold_med": 175,
+  "width_med": 0.275
+ },
+ "JN": {
+  "n": 489,
+  "per_month": 8.3,
+  "win": 0.552,
+  "avgR": 0.121,
+  "stop_share": 0.057,
+  "fake_share": 0.714,
+  "giveback_share": 0.036,
+  "big_share": 0.283,
+  "avg_win": 0.53,
+  "avg_loss": -0.38,
+  "hold_med": 210
+ },
+ "JP": {
+  "n": 466,
+  "per_month": 7.9,
+  "win": 0.536,
+  "avgR": 0.155,
+  "stop_share": 0.09,
+  "fake_share": 0.476,
+  "giveback_share": 0.214,
+  "big_share": 0.405,
+  "avg_win": 0.66,
+  "avg_loss": -0.43,
+  "hold_med": 910
+ },
+ "JW": {
+  "n": 678,
+  "per_month": 11.5,
+  "win": 0.355,
+  "avgR": 0.106,
+  "stop_share": 0.332,
+  "fake_share": 0.436,
+  "giveback_share": 0.253,
+  "big_share": 0.683,
+  "avg_win": 1.46,
+  "avg_loss": -0.64,
+  "hold_med": 210
+ },
+ "N1": {
+  "n": 1092,
+  "per_month": 18.6,
+  "win": 0.125,
+  "avgR": 0.302,
+  "stop_share": 0.449,
+  "big_share": 0.99,
+  "avg_win": 6.67,
+  "avg_loss": -0.6
+ },
+ "N2": {
+  "n": 880,
+  "per_month": 15.0,
+  "win": 0.191,
+  "avgR": 0.24,
+  "stop_share": 0.499,
+  "big_share": 0.951,
+  "avg_win": 4.08,
+  "avg_loss": -0.66
+ },
+ "N3": {
+  "n": 290,
+  "per_month": 4.9,
+  "win": 0.548,
+  "avgR": 0.237,
+  "stop_share": 0.283,
+  "big_share": 0.541,
+  "avg_win": 1.07,
+  "avg_loss": -0.78
+ }
+}
