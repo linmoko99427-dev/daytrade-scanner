@@ -1,0 +1,31 @@
+name: 實際成交紀錄
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: fills
+  cancel-in-progress: false
+jobs:
+  merge:
+    if: startsWith(github.event.issue.title, '成交紀錄') && github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 合併
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: python3 fills.py
+      - name: 存檔
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/fills.json
+          git commit -qm "更新實際成交紀錄" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase -X theirs && git push -q && break; sleep 5; done
+      - name: 關閉 issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue close ${{ github.event.issue.number }} -R ${{ github.repository }} -c "已存入成交紀錄，頁面幾分鐘內會更新。"

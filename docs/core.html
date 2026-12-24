@@ -49,6 +49,17 @@ summary .r{margin-left:auto;font-weight:700}
 .src{font-size:11px;padding:0 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
 svg.eq{width:100%;height:120px}
 .daylog{font-size:13px;display:grid;grid-template-columns:auto auto 1fr;gap:2px 10px}
+.fold>summary{font-weight:600;color:var(--acc);padding:4px 0}
+.fold{border-bottom:0;padding:4px 0}
+.fold[open]>summary{margin-bottom:6px}
+input,select{font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);width:100%}
+.frm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.frm label{font-size:12px;color:var(--mute);display:grid;gap:2px}
+.seg{display:flex;gap:6px;margin-top:6px}
+.seg button{flex:1;font:inherit;font-size:14px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn{display:block;width:100%;text-align:center;font:inherit;font-weight:600;padding:10px;border-radius:10px;border:0;background:var(--acc);color:#fff;text-decoration:none}
+pre.wk{white-space:pre-wrap;font:inherit;font-size:14px;margin:0}
 </style>
 </head>
 <body>
@@ -61,16 +72,23 @@ svg.eq{width:100%;height:120px}
   <h2>各策略今天的狀態</h2><div id="setups"></div>
  </section>
  <section class="view" id="v-all">
-  <div class="card mute">每個策略的訂單紀錄和復盤。「即時」是掃描器上線後的推播；「回放」是用上線前約 60 天的資料，照同樣規則重跑一次的結果，方便先熟悉每個策略的樣子。</div>
+  <div class="card mute">「即時」是掃描器上線後的推播；「回放」是用上線前約 60 天資料照同樣規則重跑的結果。點「歷史訂單與復盤」展開每筆的詳細復盤。</div>
   <div id="cards"></div>
  </section>
- <section class="view" id="v-one"><div id="one"></div></section>
+ <section class="view" id="v-sim">
+  <div class="card"><h3>模擬盤設定</h3><div class="frm"><label>帳戶金額（美元）<input id="acc" type="number" inputmode="decimal"></label><label>每筆風險（%）<input id="rk" type="number" step="0.05" inputmode="decimal"></label></div>
+   <div class="mute" style="margin-top:6px">每筆訊號結束後，在下面填「有沒有做」和實際進出場價。資料先存在這支手機，按最下面的「同步」才會存到雲端，週報才算得到。</div></div>
+  <div class="card"><h3>模擬帳戶</h3><div id="simsum"></div></div>
+  <div class="card"><h3>最新週報</h3><div id="wk" class="mute">每週六 10:00 自動產生並推播</div></div>
+  <div class="card"><h3>逐筆填寫</h3><div id="fl"></div></div>
+  <a class="btn" id="sync" href="#" target="_blank" rel="noopener">同步到雲端（開 GitHub 按 Submit）</a>
+  <div class="mute">按下後會開啟 GitHub 的「新 issue」頁面，內容已經填好，按綠色「Submit new issue」就完成，幾分鐘後頁面會更新。注意：這個 repo 是公開的，成交紀錄別人也看得到。</div>
+ </section>
 </main>
 <script>
 const NM={JPY:"美元/日圓",NAS:"那斯達克",ETH:"ETH"}, F={JPY:3,NAS:1,ETH:2};
 const RULE={
- JW:"台灣 13:00 以開盤價為基準，上下各加「前一天高低差 × 0.35」掛兩張突破單，觸發一張就取消另一張。停損在開盤價，漲到 1R 後移到保本，01:00 平倉。",
- JP:"5 分鐘收盤突破前一天高點或低點就進場，停損放在前一天區間另一邊，1R 後保本，01:00 平倉。當天已經往同方向走超過 0.23 倍日 ATR 就不做。",
+ JP:"在前一天高點掛買進突破單、低點掛賣出突破單（觸發一張就取消另一張），停損放在前一天區間另一邊，1R 後保本，01:00 平倉。當天已經往突破方向走超過 0.23 倍日 ATR 就不做。",
  JL:"記錄 16:00–20:00 的高低點，21:00–01:00 在區間高低點掛突破單，停損在區間另一邊，1R 後保本，01:00 平倉。區間超過 0.43 倍日 ATR、或進場前 1 小時波動超過平常 1.29 倍就不做。",
  JN:"記錄 21:00–21:30 的高低點（不超過 0.15 倍日 ATR），在區間高低點掛突破單（22:30 前有效），停損 0.5 倍日 ATR，停利 2R，01:00 平倉。",
  N1:"記錄 21:00–21:30 的高低點（不超過 0.3 倍日 ATR），在區間高低點掛突破單（22:30 前有效），停損在區間另一邊，1R 後保本，05:50 前平倉。美國重大數據日（CPI、非農等）不做。",
@@ -82,7 +100,7 @@ const n=(x,N)=>x==null?"—":Number(x).toFixed(F[N]);
 const esc=s=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const pct=x=>x==null?"—":Math.round(x*100)+"%";
 const sgn=x=>(x>0?"+":"")+x.toFixed(2);
-let B={},J=[],DAYS={},BASE={};
+let B={},J=[],DAYS={},BASE={},WK=[];
 function stats(t){const R=t.map(x=>x.R),s=R.reduce((a,b)=>a+b,0);return{n:t.length,win:t.length?R.filter(r=>r>0).length/t.length:null,avg:t.length?s/t.length:null,sum:s}}
 function eq(t){if(t.length<2)return"";let c=0;const p=t.map(x=>c+=x.R),mn=Math.min(0,...p),mx=Math.max(0,...p),W=600,H=120,y=v=>H-6-(v-mn)/((mx-mn)||1)*(H-12);
  const pts=p.map((v,i)=>`${(i/(p.length-1))*W},${y(v)}`).join(" ");
@@ -107,29 +125,59 @@ function today(){
   if(s.status==="訊號"){const r=s.result||{};body=`<div class="grid"><span>方向</span><span class="${s.side>0?'up':'dn'}">${s.side>0?'做多':'做空'}</span><span>進場</span><span>${n(s.entry,s.N)}（${tw(s.t)}）</span><span>停損</span><span>${n(s.stop,s.N)}</span><span>目前</span><span>${r.done?esc(r.why)+'，':'持有中，'}${(r.R??0).toFixed(2)}R</span></div>`}
   else if(s.orders){const o=s.orders;body=o.buy_stop!=null?`<div class="grid"><span>買進停損單</span><span>${n(o.buy_stop,s.N)}</span><span>賣出停損單</span><span>${n(o.sell_stop,s.N)}</span>${o.buy_sl!=null?`<span>買進的停損</span><span>${n(o.buy_sl,s.N)}</span><span>賣出的停損</span><span>${n(o.sell_sl,s.N)}</span>`:`<span>停損</span><span>${n(o.stop,s.N)}</span>`}</div>`:`<div class="grid"><span>${o.side>0?'做多':'做空'}限價單</span><span>${n(o.limit,s.N)}</span><span>停損</span><span>${n(o.stop,s.N)}</span><span>有效到</span><span>${tw(o.until)}</span></div>`}
   else if(s.levels){body=`<div class="grid"><span>上緣</span><span>${n(s.levels.up,s.N)}</span><span>下緣</span><span>${n(s.levels.dn,s.N)}</span></div>`}
-  return `<a class="card" href="#${s.id}"><h3>${esc(s.name)}<span class="tag ${s.status==='訊號'?'sig':(s.status==='暫停'?'stop':'')}">${esc(s.status)}</span></h3>${body}<div class="mute">${esc(s.why||"")}</div></a>`}).join("")}
-function all(){document.getElementById("cards").innerHTML=B.setups.map(s=>{const t=J.filter(x=>x.id===s.id);const st=stats(t);
- return `<a class="card" href="#${s.id}"><h3>${esc(s.name)}</h3>${kpis(st,BASE[s.id])}${eq(t)}</a>`}).join("")}
-function one(id){const s=B.setups.find(x=>x.id===id); if(!s)return; const t=J.filter(x=>x.id===id), st=stats(t), live=t.filter(x=>(x.source||"即時")==="即時");
+  return `<a class="card" href="#all"><h3>${esc(s.name)}<span class="tag ${s.status==='訊號'?'sig':(s.status==='暫停'?'stop':'')}">${esc(s.status)}</span></h3>${body}<div class="mute">${esc(s.why||"")}</div></a>`}).join("")}
+function all(){document.getElementById("cards").innerHTML=B.setups.map(s=>{const id=s.id,t=J.filter(x=>x.id===id),st=stats(t),live=t.filter(x=>(x.source||"即時")==="即時");
  const kinds={};t.forEach(x=>{const k=(x.review||{}).kind||x.why;kinds[k]=(kinds[k]||0)+1});
  const dl=Object.values(DAYS).filter(d=>d.id===id).slice(-30).reverse();
- document.getElementById("one").innerHTML=`<div class="card"><h3>${esc(s.name)}</h3><div class="mute">${RULE[id]||""}</div></div>
- <div class="card"><h3>成績（即時＋回放）</h3>${kpis(st,BASE[id])}${eq(t)}<div class="mute">即時 ${live.length} 筆，合計 ${sgn(stats(live).sum)}R</div></div>
- <div class="card"><h3>復盤分類</h3><div class="grid">${Object.entries(kinds).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span>${esc(k)}</span><span>${v} 筆</span>`).join("")}</div></div>
- <div class="card"><h3>訂單與復盤</h3>${t.slice().reverse().map(trow).join("")||'<div class="mute">還沒有訂單</div>'}</div>
- <div class="card"><h3>最近 30 天每日狀態</h3><div class="daylog">${dl.map(d=>`<span>${d.day.slice(5)}</span><span>${esc(d.status)}</span><span class="mute">${esc(d.why)}</span>`).join("")}</div></div>`}
-function route(){const h=location.hash.slice(1)||"today";const ids=(B.setups||[]).map(s=>s.id);
- const v=ids.includes(h)?"one":(h==="all"?"all":"today");
- document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));
- document.getElementById("tabs").innerHTML=`<a href="#today" class="${v==="today"?"on":""}">今天</a><a href="#all" class="${v==="all"?"on":""}">策略分區</a>`+(B.setups||[]).map(s=>`<a href="#${s.id}" class="${h===s.id?"on":""}">${esc(s.name.replace("（","(").replace("）",")"))}</a>`).join("");
- if(v==="one")one(h); window.scrollTo(0,0)}
+ const op=k=>OPEN.has(id+k)?" open":"";
+ return `<div class="card"><h3>${esc(s.name)}</h3>${kpis(st,BASE[id])}${eq(t)}<div class="mute">即時 ${live.length} 筆，合計 ${sgn(stats(live).sum)}R</div>
+ <details class="fold" data-k="${id}r"${op("r")}><summary>▸ 規則</summary><div class="mute">${RULE[id]||""}</div></details>
+ <details class="fold" data-k="${id}h"${op("h")}><summary>▸ 歷史訂單與復盤（${t.length} 筆）</summary>
+  <div class="grid" style="margin-bottom:6px">${Object.entries(kinds).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span>${esc(k)}</span><span>${v} 筆</span>`).join("")}</div>
+  ${t.slice().reverse().map(trow).join("")||'<div class="mute">還沒有訂單</div>'}</details>
+ <details class="fold" data-k="${id}d"${op("d")}><summary>▸ 最近 30 天每日狀態</summary><div class="daylog">${dl.map(d=>`<span>${d.day.slice(5)}</span><span>${esc(d.status)}</span><span class="mute">${esc(d.why)}</span>`).join("")}</div></details></div>`}).join("")}
+const OPEN=new Set();document.addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){e.target.open?OPEN.add(k):OPEN.delete(k)}},true);
+const LS="fills_v1";let FS={};
+const loc=()=>JSON.parse(localStorage.getItem(LS)||"{}");
+function merged(){const L=loc(),M={...FS};for(const[k,v]of Object.entries(L)){if(!M[k]||(v.updated||"")>=(M[k].updated||""))M[k]=v}return M}
+function setF(k,patch){const L=loc();L[k]={...(merged()[k]||{}),...patch,updated:new Date().toISOString()};localStorage.setItem(LS,JSON.stringify(L));sim()}
+function fR(x,f){if(!f||!f.done||f.entry==null||f.exit==null)return null;const r=Math.abs(x.entry-x.stop);return r?(f.exit-f.entry)*x.side/r:null}
+function sim(){const acc=+(localStorage.getItem("acc")||2500),rk=+(localStorage.getItem("rk")||0.25),u=acc*rk/100,M=merged();
+ document.getElementById("acc").value=acc;document.getElementById("rk").value=rk;
+ const ids=new Set(B.setups.map(s=>s.id)),live=J.filter(x=>(x.source||"即時")==="即時"&&ids.has(x.id));
+ let sig=0,act=0,took=0,miss=0,todo=0;const slip=[],pa=[],ps=[];
+ live.forEach(x=>{const f=M[x.day+":"+x.id];sig+=x.R;ps.push({R:x.R});const r=fR(x,f);
+  if(f&&f.done){took++;if(r!=null){act+=r;slip.push(r-x.R);pa.push({R:r})}}else if(f&&f.done===false)miss++;else todo++});
+ const avg=a=>a.length?a.reduce((p,c)=>p+c,0)/a.length:null, usd=v=>(v>=0?"+":"")+v.toFixed(0);
+ document.getElementById("simsum").innerHTML=`<div class="grid"><span>推播全部照做</span><span>${live.length} 筆，${sgn(sig)}R，約 ${usd(sig*u)} 美元（帳戶 ${(acc+sig*u).toFixed(0)}）</span>
+ <span>你實際的結果</span><span>${pa.length} 筆，${sgn(act)}R，約 ${usd(act*u)} 美元（帳戶 ${(acc+act*u).toFixed(0)}）</span>
+ <span>有做／沒做／未填</span><span>${took}／${miss}／${todo}</span><span>實際比推播</span><span>${slip.length?"平均 "+sgn(avg(slip))+"R（負數＝滑價或提早出場）":"—"}</span></div>
+ <div class="mute" style="margin-top:6px">推播全部照做（R 累計）</div>${eq(ps)}${pa.length>1?'<div class="mute">你實際的結果（R 累計）</div>'+eq(pa):""}`;
+ const w=WK[WK.length-1];document.getElementById("wk").innerHTML=w?`<pre class="wk">${esc(w.text)}</pre>`:"每週六 10:00 自動產生並推播";
+ document.getElementById("fl").innerHTML=live.slice().reverse().map(x=>{const k=x.day+":"+x.id,f=M[k]||{},r=fR(x,f);
+  const st=f.done===true?(r!=null?`<span class="${r>0?'up':'dn'}">${sgn(r)}R</span>`:'有做'):f.done===false?'<span class="mute">沒做</span>':'<span class="warn">未填</span>';
+  return `<details class="fold" data-k="f${k}"${OPEN.has("f"+k)?" open":""}><summary style="color:var(--ink);font-weight:400"><span>${x.day.slice(5)}</span><span>${esc(x.name)}</span><span class="${x.side>0?'up':'dn'}">${x.side>0?'多':'空'}</span><span class="r">${st}</span></summary>
+  <div class="mute">推播：進場 ${n(x.entry,x.N)}、停損 ${n(x.stop,x.N)}、結果 ${esc(x.why)} ${sgn(x.R)}R</div>
+  <div class="seg"><button class="${f.done===true?'on':''}" onclick="setF('${k}',{done:true})">有做</button><button class="${f.done===false?'on':''}" onclick="setF('${k}',{done:false})">沒做</button></div>
+  ${f.done?`<div class="frm"><label>實際進場價<input inputmode="decimal" value="${f.entry??''}" onchange="setF('${k}',{entry:this.value===''?null:+this.value})"></label><label>實際出場價<input inputmode="decimal" value="${f.exit??''}" onchange="setF('${k}',{exit:this.value===''?null:+this.value})"></label></div>`:""}
+  <div class="frm" style="grid-template-columns:1fr"><label>備註（例如：沒看到、報價差、提早平倉）<input value="${esc(f.note||'')}" onchange="setF('${k}',{note:this.value})"></label></div></details>`}).join("")||'<div class="mute">還沒有即時訂單</div>';
+ const body="請直接按下方綠色按鈕送出，不用修改。\n\n```json\n"+JSON.stringify(loc())+"\n```";
+ document.getElementById("sync").href="https://github.com/linmoko99427-dev/daytrade-scanner/issues/new?title="+encodeURIComponent("成交紀錄 "+new Date().toLocaleDateString("zh-TW"))+"&body="+encodeURIComponent(body)}
+document.addEventListener("change",e=>{if(e.target.id==="acc"||e.target.id==="rk"){localStorage.setItem(e.target.id,e.target.value);sim()}});
+function route(){let h=location.hash.slice(1)||"today";if(!["today","all","sim"].includes(h)){h="all"}
+ document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+h));
+ document.getElementById("tabs").innerHTML=[["today","今天"],["all","策略分區"],["sim","模擬盤"]].map(([k,v])=>`<a href="#${k}" class="${h===k?"on":""}">${v}</a>`).join("");
+ window.scrollTo(0,0)}
 async function go(first){const v="?t="+Date.now();
  B=await (await fetch("core.json"+v)).json();
  try{J=await (await fetch("core_journal.json"+v)).json()}catch(e){J=[]}
  try{DAYS=await (await fetch("core_days.json"+v)).json()}catch(e){DAYS={}}
  try{BASE=await (await fetch("core_baseline.json"+v)).json()}catch(e){BASE={}}
+ try{FS=await (await fetch("fills.json"+v)).json()}catch(e){FS={}}
+ try{WK=await (await fetch("core_weekly.json"+v)).json()}catch(e){WK=[]}
  document.getElementById("upd").textContent="最近更新 "+tw(B.updated)+"（每 5 分鐘）";
- today(); all(); if(first)route(); else if(document.getElementById("v-one").classList.contains("on")&&!document.querySelector("details[open]"))one(location.hash.slice(1))}
+ const ae=document.activeElement;const typing=ae&&ae.tagName==="INPUT";
+ today(); if(!typing){all(); sim()} if(first)route()}
 window.addEventListener("hashchange",route); go(true); setInterval(()=>go(false),120000);
 </script>
 </body>

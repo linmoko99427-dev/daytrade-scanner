@@ -486,6 +486,12 @@ def scan(now=None, push=True):
         board["setups"].append(row)
     # 只保留最近 5 天的狀態
     state["sig"] = {k: v for k, v in state.get("sig", {}).items() if k[:10] >= f"{today - pd.Timedelta(days=5):%Y-%m-%d}"}
+    tw_now = now.tz_convert("Asia/Taipei"); wkey = f"{tw_now:%G-W%V}"
+    if tw_now.dayofweek == 5 and tw_now.hour >= 10 and state.get("weekly_sent") != wkey:
+        rep = weekly_report(now, journal); hist = load(CWEEK, [])
+        save(CWEEK, (hist + [rep])[-52:]); state["weekly_sent"] = wkey
+        if push:
+            send(rep["text"], title="每週報告")
     save(CSTATE, state); save(CJOURNAL, journal[-1000:]); save(CBOARD, board); log_days(key, board)
     return board
 
@@ -518,6 +524,51 @@ def log_days(key, board, source="即時"):
     save(CDAYS, {k: v for k, v in sorted(days.items()) if k[:10] in keep})
 
 
+CWEEK = os.path.join(DOCS, "core_weekly.json")
+CFILLS = os.path.join(DOCS, "fills.json")
+RISK_USD = float(os.environ.get("ACCOUNT_USD") or 2500) * float(os.environ.get("RISK_PCT") or 0.25) / 100
+
+
+def fill_R(j, f):
+    """用實際成交價算 R（部位照推播的停損距離計算）"""
+    if not f or not f.get("done") or f.get("entry") is None or f.get("exit") is None:
+        return None
+    risk = abs(j["entry"] - j["stop"]) or None
+    return None if not risk else (f["exit"] - f["entry"]) * j["side"] / risk
+
+
+def weekly_report(now, journal):
+    base = load(os.path.join(DOCS, "core_baseline.json"), {}); fills = load(CFILLS, {})
+    live = [j for j in journal if j.get("source", "即時") == "即時" and j["id"] in SID]
+    end = now.tz_convert("Asia/Taipei").normalize(); start = end - pd.Timedelta(days=7)
+    wk = [j for j in live if start <= pd.Timestamp(j["exit_t"]).tz_convert("Asia/Taipei") < end]
+    rows = []
+    for S in SETUPS:
+        a = [j for j in live if j["id"] == S["id"]]; w = [j for j in wk if j["id"] == S["id"]]; b = base.get(S["id"], {})
+        avg = sum(j["R"] for j in a) / len(a) if a else None
+        flag = bool(len(a) >= 15 and avg is not None and b.get("avgR") is not None and avg < b["avgR"] - 0.3)
+        rows.append(dict(id=S["id"], name=S["name"], week_n=len(w), week_R=round(sum(j["R"] for j in w), 2), all_n=len(a),
+                         all_avg=None if avg is None else round(avg, 3), base_avg=b.get("avgR"), base_win=b.get("win"),
+                         all_win=None if not a else round(sum(j["R"] > 0 for j in a) / len(a), 3), flag=flag))
+    done = [(j, fills.get(f"{j['day']}:{j['id']}")) for j in live]
+    took = [(j, f) for j, f in done if f and f.get("done")]; miss = [(j, f) for j, f in done if f and not f.get("done")]
+    slip = [fill_R(j, f) - j["R"] for j, f in took if fill_R(j, f) is not None]
+    rep = dict(week=f"{start:%m/%d}–{(end - pd.Timedelta(days=1)):%m/%d}", made=str(now), n=len(wk), R=round(sum(j["R"] for j in wk), 2),
+               win=None if not wk else round(sum(j["R"] > 0 for j in wk) / len(wk), 3), usd=round(sum(j["R"] for j in wk) * RISK_USD, 1),
+               live_n=len(live), live_R=round(sum(j["R"] for j in live), 2), took=len(took), missed=len(miss), unfilled=len(live) - len(took) - len(miss),
+               slip=None if not slip else round(sum(slip) / len(slip), 3), rows=rows)
+    lines = [f"📊 週報（{rep['week']}）", f"本週 {rep['n']} 筆，合計 {rep['R']:+.2f}R（約 {rep['usd']:+.0f} 美元）" + (f"，勝率 {rep['win']:.0%}" if rep["win"] is not None else "")]
+    for r in rows:
+        if r["all_n"]:
+            lines.append(f"・{r['name']}：本週 {r['week_n']} 筆 {r['week_R']:+.2f}R｜上線以來每筆 {r['all_avg']:+.2f}R（回測 {r['base_avg']:+.2f}R）" + (" ⚠️ 明顯低於回測" if r["flag"] else ""))
+    lines.append(f"上線以來 {rep['live_n']} 筆，合計 {rep['live_R']:+.2f}R")
+    lines.append(f"實際成交：有做 {rep['took']} 筆、沒做 {rep['missed']} 筆、還沒填 {rep['unfilled']} 筆" + (f"；實際比推播平均差 {rep['slip']:+.2f}R" if rep["slip"] is not None else ""))
+    if rep["unfilled"]:
+        lines.append("請到頁面「模擬盤」補填成交價。")
+    rep["text"] = "\n".join(lines)
+    return rep
+
+
 def loop(hours):
     import scanner
     end = time.time() + hours * 3600
@@ -525,7 +576,7 @@ def loop(hours):
         try:
             import subprocess as sp
             sp.run(["git", "pull", "--rebase", "-q", "-X", "theirs"], cwd=ROOT, capture_output=True)
-            scan(); scanner.commit([CSTATE, CJOURNAL, CBOARD, CDAYS, os.path.join(DOCS, "reviews")], "核心掃描更新")
+            scan(); scanner.commit([CSTATE, CJOURNAL, CBOARD, CDAYS, CWEEK, os.path.join(DOCS, "reviews")], "核心掃描更新")
         except Exception as e:
             print("本輪失敗:", repr(e), file=sys.stderr)
         nxt = (time.time() // 300 + 1) * 300 + 25
