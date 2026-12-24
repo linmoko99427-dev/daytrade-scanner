@@ -415,7 +415,9 @@ def save(p, x):
 
 
 def scan(now=None, push=True):
-    from scanner import send
+    from scanner import send as _send
+    def send(*a, **k):
+        return _send(*a, url=PAGE, group="核心日內", **k)
     now = now or pd.Timestamp.now(tz="UTC")
     state = load(CSTATE, {}); journal = load(CJOURNAL, [])
     today = tday(pd.DatetimeIndex([now]))[0]; key = f"{today:%Y-%m-%d}"

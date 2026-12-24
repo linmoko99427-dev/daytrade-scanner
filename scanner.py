@@ -32,7 +32,7 @@ def save(p, x):
         json.dump(x, f, ensure_ascii=False, indent=1, default=str)
 
 
-def send(text, title="黃金盯盤", urgent=False):
+def send(text, title="黃金盯盤", urgent=False, url=None, group=None):
     """依設定推播到 Telegram、Bark（iPhone）、ntfy；可同時設定多個。"""
     plain = __import__("re").sub(r"<[^>]+>", "", html.unescape(text))
     sent = False
@@ -50,7 +50,7 @@ def send(text, title="黃金盯盤", urgent=False):
         bark = bark.split("api.day.app/", 1)[-1].strip("/").split("/")[0]
     if bark:
         sent = True
-        body = json.dumps({"title": title, "body": plain, "group": "黃金盯盤", "url": PAGE,
+        body = json.dumps({"title": title, "body": plain, "group": group or "黃金盯盤", "url": url or PAGE,
                            "level": "active", "sound": "bell"}).encode()
         try:
             req = urllib.request.Request(f"https://api.day.app/{bark}", data=body, headers={"Content-Type": "application/json; charset=utf-8"})
@@ -60,7 +60,7 @@ def send(text, title="黃金盯盤", urgent=False):
     topic = os.environ.get("NTFY_TOPIC")
     if topic:
         sent = True
-        body = json.dumps({"topic": topic, "title": title, "message": plain, "priority": 5 if urgent else 3, "click": PAGE}).encode()
+        body = json.dumps({"topic": topic, "title": title, "message": plain, "priority": 5 if urgent else 3, "click": url or PAGE}).encode()
         try:
             urllib.request.urlopen(urllib.request.Request("https://ntfy.sh", data=body, headers={"Content-Type": "application/json"}), timeout=20).read()
         except Exception as e:
