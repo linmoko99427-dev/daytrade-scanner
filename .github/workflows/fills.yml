@@ -28,4 +28,6 @@ jobs:
       - name: 關閉 issue
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue close ${{ github.event.issue.number }} -R ${{ github.repository }} -c "已存入成交紀錄，頁面幾分鐘內會更新。"
+        run: |
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -f body="已存入成交紀錄，頁面幾分鐘內會更新。" >/dev/null
+          gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed >/dev/null
