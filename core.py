@@ -24,7 +24,6 @@ FMT = {"JPY": 3, "NAS": 1, "ETH": 2}
 
 # ---------------- 策略設定（和回測相同） ----------------
 SETUPS = [
-    dict(id="JW", N="JPY", name="日圓 Williams 突破", kind="williams", k=0.35, exit="ny12", be=1.0),
     dict(id="JP", N="JPY", name="日圓 前日高低突破", kind="brk", rng="pd", win=("ny", -420, 720), stop="other", be=1.0, tp=0, exit="ny12", moved_max=0.225),
     dict(id="JL", N="JPY", name="日圓 倫敦區間突破", kind="brk", rng=("lo", 480, 240), win=("ny", 480, 720), stop="other", be=1.0, tp=0, exit="ny12", width_max=0.43, vol_max=1.287),
     dict(id="JN", N="JPY", name="日圓 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.15, stop=0.5, be=0, tp=2, exit="ny12"),
