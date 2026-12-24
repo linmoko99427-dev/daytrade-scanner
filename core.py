@@ -27,11 +27,41 @@ SETUPS = [
     dict(id="JP", N="JPY", name="日圓 前日高低突破", kind="brk", rng="pd", win=("ny", -420, 720), stop="other", be=1.0, tp=0, exit="ny12", moved_max=0.225),
     dict(id="JL", N="JPY", name="日圓 倫敦區間突破", kind="brk", rng=("lo", 480, 240), win=("ny", 480, 720), stop="other", be=1.0, tp=0, exit="ny12", width_max=0.43, vol_max=1.287),
     dict(id="JN", N="JPY", name="日圓 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.15, stop=0.5, be=0, tp=2, exit="ny12"),
-    dict(id="N1", N="NAS", name="那斯達克 開盤區間突破（30 分）", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08"),
-    dict(id="N2", N="NAS", name="那斯達克 開盤區間突破（60 分）", kind="brk", rng=("ny", 480, 60), win=("ny", 540, 600), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08"),
-    dict(id="N3", N="NAS", name="那斯達克 倫敦開盤區間回踩", kind="retest", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, off=0.05, stop=0.5, be=0, tp=0, exit="tw08", trend="T2"),
+    dict(id="N1", N="NAS", name="那斯達克 開盤區間突破（30 分）", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="ny1650", news_skip=True),
+    dict(id="N2", N="NAS", name="那斯達克 開盤區間突破（60 分）", kind="brk", rng=("ny", 480, 60), win=("ny", 540, 600), maxw=0.3, stop="other", be=1.0, tp=0, exit="ny1650"),
+    dict(id="N3", N="NAS", name="那斯達克 倫敦開盤區間回踩", kind="retest", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, off=0.05, stop=0.5, be=0, tp=0, exit="ny1650", trend="T2"),
     dict(id="EN", N="ETH", name="ETH 噪音區間動能", kind="noise", S=570, chk=11, k=1.0, sig_stop=1.5, exit="tw08", trend="T1"),
 ]
+
+
+# ---------------- 經濟日曆（重大數據日不做那斯達克 30 分） ----------------
+_CAL = {}
+def news_today(today):
+    """今天紐約 8:00–9:30 有沒有美國高影響數據（CPI、非農等）。抓不到日曆時，每月第一個週五（非農）當作有。"""
+    k = str(today.date())
+    if k in _CAL:
+        return _CAL[k]
+    ev = None
+    try:
+        raw = _get("https://nfs.faireconomy.media/ff_calendar_thisweek.json")
+        raw = json.loads(raw) if isinstance(raw, (str, bytes)) else raw
+        ev = []
+        for e in raw:
+            if e.get("country") != "USD" or e.get("impact") != "High":
+                continue
+            t = pd.Timestamp(e["date"]).tz_convert(NYZ)
+            if t.date() == today.date() and 480 <= t.hour * 60 + t.minute <= 570:
+                ev.append(f"{t:%H:%M} {e.get('title', '')}")
+    except Exception as e:
+        print("日曆失敗:", repr(e), file=sys.stderr)
+        if today.dayofweek == 4 and today.day <= 7:
+            ev = ["08:30 非農就業（推估，日曆抓取失敗）"]
+    _CAL[k] = ev or []
+    return _CAL[k]
+
+
+SID = {x["id"]: x for x in SETUPS}
+MAX_SAME = 2
 
 
 # ---------------- 資料 ----------------
@@ -276,6 +306,11 @@ def noise_sigma(z, today, S):
 
 def exit_time(sig, N, entry_t):
     t = pd.Timestamp(entry_t)
+    if sig["exit"] == "ny1650":
+        ny = t.tz_convert(NYZ); x = ny.normalize() + pd.Timedelta(hours=16, minutes=50)
+        if ny >= x:
+            x += pd.Timedelta(days=1)
+        return x.tz_convert("UTC")
     if sig["exit"] == "ny12":
         ny = t.tz_convert(NYZ); x = ny.normalize() + pd.Timedelta(hours=12)
         if ny.hour >= 12:
@@ -329,7 +364,8 @@ def size_line(N, e, stp):
 
 
 def exit_text(sig):
-    t = "紐約 12:00（台灣 01:00，夏令 00:00）平倉" if sig["exit"] == "ny12" else "隔天台灣 08:00 平倉（週五改在美股收盤前）"
+    t = {"ny12": "紐約 12:00（台灣 01:00，夏令 00:00）平倉", "ny1650": "紐約 16:50（台灣 05:50，夏令 04:50）前平倉，不留過夜（避開過夜費）"}.get(
+        sig["exit"], "隔天台灣 08:00 平倉（週五改在美股收盤前）")
     extra = []
     if sig.get("tp"):
         extra.append(f"停利 {sig['tp']}R")
@@ -360,7 +396,7 @@ def plan_msg(day, rows):
         out.append(f"\n<b>{NAMES[N]}</b>：" + ("⛔ 今天暫停（近期單邊趨勢日太多）" if st["pause"] else f"✅ 可以做（趨勢日比例在歷史第 {st['trend_pct']:.0%} 位置）"))
         if not st["pause"]:
             out.append(f"前日高 {st['pdh']:.{FMT[N]}f}／前日低 {st['pdl']:.{FMT[N]}f}／日 ATR {st['atr']:.{FMT[N]}f}／日線{'偏多' if st['T1'] > 0 else '偏空'}")
-    out.append("\n時間（台灣，冬令；夏令全部提早 1 小時）：13:00 日圓 Williams 掛單、16:00–20:00 倫敦區間、21:00 起紐約開盤區間、23:30 ETH 檢查、01:00 日圓平倉、08:00 那斯達克與 ETH 平倉。")
+    out.append("\n時間（台灣，冬令；夏令全部提早 1 小時）：16:00–20:00 倫敦區間、21:00 起紐約開盤區間、23:30 ETH 檢查、01:00 日圓平倉、05:50 那斯達克平倉、08:00 ETH 平倉。")
     return "\n".join(out)
 
 
@@ -398,8 +434,19 @@ def scan(now=None, push=True):
         N = S["N"]
         if N not in Z:
             continue
-        sig = eval_day(S, Z[N], stats[N], today)
         sk = f"{key}:{S['id']}"; rec = state.setdefault("sig", {}).get(sk, {})
+        news = news_today(today) if S.get("news_skip") and not rec.get("sent") else []
+        if news and not stats[N]["pause"]:
+            sig = dict(status="不做", why="今天有美國重大數據（" + "、".join(news) + "），8:30 突破單滑價大，依規則不做")
+        else:
+            sig = eval_day(S, Z[N], stats[N], today)
+        if sig["status"] == "訊號" and not sig.get("pending") and not rec.get("sent"):
+            same = [v for k2, v in state["sig"].items() if v.get("sent") and not v.get("closed") and not v.get("skipped")
+                    and k2.split(":")[1] in SID and SID[k2.split(":")[1]]["N"] == N and v["sig"]["side"] == sig["side"]]
+            if len(same) >= MAX_SAME:
+                state["sig"][sk] = rec = dict(sent=True, skipped=True, sig=sig)
+        if rec.get("skipped"):
+            sig = dict(status="不做", why=f"同一商品同方向已經有 {MAX_SAME} 筆持倉，這筆不做（避免同一個走勢押太多）")
         row = dict(id=S["id"], name=S["name"], N=N, **{k: v for k, v in sig.items() if k in ("status", "why", "orders", "levels")})
         if sig["status"] == "訊號" and not sig.get("pending"):
             row.update(side=sig["side"], entry=sig["entry"], stop=sig["stop"], t=sig["t"])
@@ -432,7 +479,7 @@ def scan(now=None, push=True):
                        + size_line(N, o["buy_stop"], o["buy_sl"]))
             else:
                 msg = (f"📌 <b>{S['name']}</b>：{'做多' if o['side'] == 1 else '做空'}限價單 {o['limit']:.{f}f}\n停損 {o['stop']:.{f}f}，"
-                       f"{tw(o['until'])} 前沒成交就取消；成交後抱到隔天台灣 08:00\n" + size_line(N, o["limit"], o["stop"]))
+                       f"{tw(o['until'])} 前沒成交就取消；成交後{exit_text(dict(exit=S['exit']))}\n" + size_line(N, o["limit"], o["stop"]))
             send(msg, title=S["name"]); rec["order_sent"] = True; state["sig"][sk] = rec
         board["setups"].append(row)
     # 只保留最近 5 天的狀態
