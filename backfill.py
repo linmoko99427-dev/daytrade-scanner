@@ -29,7 +29,9 @@ def run(start_live="2026-12-22"):
     stt = C.load(C.CSTATE, {}).get("sig", {}); S_ = {s["id"]: s for s in C.SETUPS}
     for j in journal:
         rec = stt.get(f"{j['day']}:{j['id']}")
-        if rec and rec.get("sig"):
+        if j["id"] not in S_:
+            continue          # 已移除的策略：保留原本紀錄
+        if rec and rec.get("sig") and not rec.get("skipped"):
             S = S_[j["id"]]; z = Z[S["N"]]; day = pd.Timestamp(j["day"])
             r = C.eval_day(S, z[z.day <= day], C.day_stats(DD[S["N"]], day), day)
             if r.get("ctx"):
