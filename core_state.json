@@ -151,7 +151,8 @@
      "moved": 0.235,
      "width": null
     }
-   }
+   },
+   "closed": true
   },
   "2026-12-24:JL": {
    "sent": true,
@@ -200,7 +201,8 @@
      "moved": -0.227,
      "width": 0.048
     }
-   }
+   },
+   "closed": true
   }
  }
 }
