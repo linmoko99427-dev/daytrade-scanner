@@ -1,1 +1,103 @@
-[]
+[
+ {
+  "week": "12/19–12/25",
+  "made": "2026-12-26 02:00:25.266101+00:00",
+  "n": 7,
+  "R": -0.0,
+  "win": 0.571,
+  "usd": -0.0,
+  "live_n": 7,
+  "live_R": -0.0,
+  "took": 0,
+  "missed": 0,
+  "unfilled": 7,
+  "slip": null,
+  "rows": [
+   {
+    "id": "JP",
+    "name": "日圓 前日高低突破",
+    "week_n": 2,
+    "week_R": -0.11,
+    "all_n": 2,
+    "all_avg": -0.055,
+    "base_avg": 0.142,
+    "base_win": 0.541,
+    "all_win": 0.5,
+    "flag": false
+   },
+   {
+    "id": "JL",
+    "name": "日圓 倫敦區間突破",
+    "week_n": 3,
+    "week_R": -0.39,
+    "all_n": 3,
+    "all_avg": -0.13,
+    "base_avg": 0.25,
+    "base_win": 0.453,
+    "all_win": 0.333,
+    "flag": false
+   },
+   {
+    "id": "JN",
+    "name": "日圓 紐約開盤區間突破",
+    "week_n": 2,
+    "week_R": 0.5,
+    "all_n": 2,
+    "all_avg": 0.25,
+    "base_avg": 0.094,
+    "base_win": 0.54,
+    "all_win": 1.0,
+    "flag": false
+   },
+   {
+    "id": "N1",
+    "name": "那斯達克 開盤區間突破（30 分）",
+    "week_n": 0,
+    "week_R": 0,
+    "all_n": 0,
+    "all_avg": null,
+    "base_avg": 0.31,
+    "base_win": 0.127,
+    "all_win": null,
+    "flag": false
+   },
+   {
+    "id": "N2",
+    "name": "那斯達克 開盤區間突破（60 分）",
+    "week_n": 0,
+    "week_R": 0,
+    "all_n": 0,
+    "all_avg": null,
+    "base_avg": 0.281,
+    "base_win": 0.211,
+    "all_win": null,
+    "flag": false
+   },
+   {
+    "id": "N3",
+    "name": "那斯達克 倫敦開盤區間回踩",
+    "week_n": 0,
+    "week_R": 0,
+    "all_n": 0,
+    "all_avg": null,
+    "base_avg": 0.219,
+    "base_win": 0.513,
+    "all_win": null,
+    "flag": false
+   },
+   {
+    "id": "EN",
+    "name": "ETH 噪音區間動能",
+    "week_n": 0,
+    "week_R": 0,
+    "all_n": 0,
+    "all_avg": null,
+    "base_avg": 0.587,
+    "base_win": 0.343,
+    "all_win": null,
+    "flag": false
+   }
+  ],
+  "text": "📊 週報（12/19–12/25）\n本週 7 筆，合計 -0.00R（約 -0 美元），勝率 57%\n・日圓 前日高低突破：本週 2 筆 -0.11R｜上線以來每筆 -0.06R（回測 +0.14R）\n・日圓 倫敦區間突破：本週 3 筆 -0.39R｜上線以來每筆 -0.13R（回測 +0.25R）\n・日圓 紐約開盤區間突破：本週 2 筆 +0.50R｜上線以來每筆 +0.25R（回測 +0.09R）\n上線以來 7 筆，合計 -0.00R\n實際成交：有做 0 筆、沒做 0 筆、還沒填 7 筆\n請到頁面「模擬盤」補填成交價。"
+ }
+]
