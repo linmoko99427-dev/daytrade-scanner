@@ -249,7 +249,8 @@
      "width": 0.074
     }
    },
-   "be_sent": true
+   "be_sent": true,
+   "closed": true
   },
   "2026-12-28:EA": {
    "sent": true,
