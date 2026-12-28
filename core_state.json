@@ -201,6 +201,9 @@
     }
    },
    "be_sent": true
+  },
+  "2026-12-28:JL": {
+   "order_sent": true
   }
  },
  "weekly_sent": "2026-W52"
