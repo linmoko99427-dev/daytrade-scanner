@@ -1,10 +1,10 @@
-"""核心日內動能掃描器（日圓、那斯達克、ETH），每 5 分鐘一次。
-規則和回測一致：
-- 每天開盤前算各商品的「暫停條件」（過去 20 天單邊趨勢日比例偏高就整天不做）
-- 日圓：Williams 突破（台灣 13:00 掛單）、前日高低突破、倫敦區間突破、紐約開盤區間突破
-- 那斯達克：紐約 8:00 開盤區間突破（30 分、60 分）、倫敦開盤區間突破後回踩
+"""核心日內動能掃描器，每 5 分鐘一次。2026/12/28 改成新版（2020–24 年挑選、2025–26 年盲測通過）：
+- 那斯達克：紐約 8:00 後 30 分鐘窄區間突破（抱到台灣 08:00）、倫敦 8:00 後 30 分鐘很窄區間突破（收盤前平倉）
+- 歐元：紐約 8:00 後 30 分鐘區間突破（紐約 12:00 平倉）
+- 德國指數：紐約 9:30 後 30 分鐘區間突破、紐約 8:00 後 30 分鐘窄區間突破（都抱到台灣 08:00）
 - ETH：噪音區間動能（台灣 23:30 檢查一次，只做順日線方向）
-訊號成立就推播完整進出場建議，並自動追蹤結果（模擬交易紀錄）。
+- 觀察組（只記錄、不推播）：日圓倫敦區間、黃金兩個區間突破
+突破類一律預先掛 OCO 突破單，掛上後不手動干預。新版策略不套用「暫停條件」（回測沒有用）。
 時間都以紐約時間計算；一個交易日從紐約 17:00 開始。"""
 import os, sys, json, time, math, datetime as dt, urllib.request
 import numpy as np, pandas as pd
@@ -19,18 +19,23 @@ ACCOUNT = float(os.environ.get("ACCOUNT_USD") or 2500)
 RISK = float(os.environ.get("RISK_PCT") or 0.25)
 PAGE = os.environ.get("PAGE_URL", "https://linmoko99427-dev.github.io/daytrade-scanner/") + "core.html"
 NYZ = "America/New_York"
-NAMES = {"JPY": "美元/日圓", "NAS": "那斯達克", "ETH": "ETH"}
-FMT = {"JPY": 3, "NAS": 1, "ETH": 2}
+NAMES = {"JPY": "美元/日圓", "NAS": "那斯達克", "ETH": "ETH", "EUR": "歐元/美元", "GER": "德國指數", "XAU": "黃金"}
+FMT = {"JPY": 3, "NAS": 1, "ETH": 2, "EUR": 5, "GER": 1, "XAU": 2}
+INS = ("NAS", "EUR", "GER", "ETH", "JPY", "XAU")
+YSYM = {"JPY": "JPY=X", "NAS": "NQ=F", "EUR": "EURUSD=X", "GER": "^GDAXI", "XAU": "GC=F"}
+ATR_ADJ = {"GER": 1.09}   # DAX 現貨只有白天行情；回測用 24 小時 CFD，日 ATR 約大 9%
 
 # ---------------- 策略設定（和回測相同） ----------------
 SETUPS = [
-    dict(id="JP", N="JPY", name="日圓 前日高低突破", kind="brk", rng="pd", win=("ny", -420, 720), stop="other", be=1.0, tp=0, exit="ny12", moved_max=0.225),
-    dict(id="JL", N="JPY", name="日圓 倫敦區間突破", kind="brk", rng=("lo", 480, 240), win=("ny", 480, 720), stop="other", be=1.0, tp=0, exit="ny12", width_max=0.43, vol_max=1.287),
-    dict(id="JN", N="JPY", name="日圓 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.15, stop=0.5, be=0, tp=2, exit="ny12"),
-    dict(id="N1", N="NAS", name="那斯達克 開盤區間突破（30 分）", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="ny1650", news_skip=True),
-    dict(id="N2", N="NAS", name="那斯達克 開盤區間突破（60 分）", kind="brk", rng=("ny", 480, 60), win=("ny", 540, 600), maxw=0.3, stop="other", be=1.0, tp=0, exit="ny1650"),
-    dict(id="N3", N="NAS", name="那斯達克 倫敦開盤區間回踩", kind="retest", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, off=0.05, stop=0.5, be=0, tp=0, exit="ny1650", trend="T2"),
+    dict(id="ND", N="NAS", name="那斯達克 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", news_skip=True, nopause=True),
+    dict(id="NE", N="NAS", name="那斯達克 倫敦開盤很窄區間突破", kind="brk", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, stop=0.5, be=0, tp=0, exit="ny1650", trend="T2", nopause=True),
+    dict(id="EA", N="EUR", name="歐元 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), stop="other", be=1.0, tp=3, exit="ny12", news_skip=True, nopause=True),
+    dict(id="GF", N="GER", name="德國 美股開盤區間突破", kind="brk", rng=("ny", 570, 30), win=("ny", 600, 660), stop=0.25, be=0, tp=2, exit="tw08", nopause=True),
+    dict(id="GD", N="GER", name="德國 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", news_skip=True, nopause=True),
     dict(id="EN", N="ETH", name="ETH 噪音區間動能", kind="noise", S=570, chk=11, k=1.0, sig_stop=1.5, exit="tw08", trend="T1"),
+    dict(id="JB", N="JPY", name="（觀察）日圓 倫敦區間突破", kind="brk", rng=("lo", 480, 240), win=("ny", 480, 720), stop="other", be=0, tp=0, exit="ny12", nopause=True, watch=True),
+    dict(id="XA", N="XAU", name="（觀察）黃金 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), stop="other", be=1.0, tp=3, exit="ny12", nopause=True, watch=True),
+    dict(id="XD", N="XAU", name="（觀察）黃金 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True, watch=True),
 ]
 
 
@@ -109,7 +114,7 @@ def fetch(N, now):
         if key not in _H1:
             _H1[key] = binance("1h", ms - 760 * 86400_000, 3600_000)
     else:
-        sym = {"JPY": "JPY=X", "NAS": "NQ=F"}[N]
+        sym = YSYM[N]
         m5 = yahoo(sym, "5m", "60d")
         if key not in _H1:
             _H1[key] = yahoo(sym, "1h", "730d")
@@ -125,17 +130,17 @@ def tday(idx):
     return (ny + pd.Timedelta(hours=7)).normalize().tz_localize(None)
 
 
-def daily(h1):
+def daily(h1, N=None):
     d = h1.copy(); d["day"] = tday(d.index)
     D = d.groupby("day").agg(o=("o", "first"), h=("h", "max"), l=("l", "min"), c=("c", "last"), n=("c", "size"))
-    return D[D.n >= 12]
+    return D[D.n >= (6 if N == "GER" else 12)]
 
 
-def day_stats(D, today):
+def day_stats(D, today, N=None):
     """今天開盤前就知道的數值：前日高低、日 ATR、日線方向、暫停條件"""
     D = D[D.index < today]
     pc = D.c.shift(); tr = np.maximum(D.h - D.l, np.maximum((D.h - pc).abs(), (D.l - pc).abs()))
-    atr = tr.rolling(14).mean().iloc[-1]; ema = D.c.ewm(span=20).mean().iloc[-1]
+    atr = tr.rolling(14).mean().iloc[-1] * ATR_ADJ.get(N, 1.0); ema = D.c.ewm(span=20).mean().iloc[-1]
     f = ((D.c - D.o).abs() / (D.h - D.l)).rolling(20).mean()
     w = f.dropna().iloc[-500:]
     pct = float((w.iloc[:-1] < w.iloc[-1]).mean()) if len(w) > 100 else 0.0
@@ -167,7 +172,7 @@ def rel(z, tz, a, b):
 def eval_day(S, z, st, today):
     """回傳這個設定今天的狀態：等待、訊號（含進場價、停損、目標）、或不做的原因"""
     d = z[z.day == today]
-    if st["pause"]:
+    if st["pause"] and not S.get("nopause"):
         return dict(status="暫停", why=f"過去 20 天單邊趨勢日比例偏高（歷史第 {st['trend_pct']:.0%} 位置），今天不做")
     if len(d) < 2:
         return dict(status="等待", why="今天的資料還不夠")
@@ -266,7 +271,11 @@ def eval_day(S, z, st, today):
         return dict(status="不做", why="時段內沒有突破")
     if S["kind"] == "brk":
         sd = (LH - LL) if S["stop"] == "other" else S["stop"] * atr
-        return dict(status="掛單中", levels=dict(up=LH, dn=LL), orders=dict(buy_stop=LH, sell_stop=LL, buy_sl=LH - sd, sell_sl=LL + sd),
+        until = None
+        if len(w):
+            until = str(w.index[-1] + pd.Timedelta(minutes=5))
+        return dict(status="掛單中", levels=dict(up=LH, dn=LL), orders=dict(buy_stop=LH, sell_stop=LL, buy_sl=LH - sd, sell_sl=LL + sd, until=until,
+                    buy_tp=LH + S["tp"] * sd if S.get("tp") else None, sell_tp=LL - S["tp"] * sd if S.get("tp") else None),
                     why="在區間高點掛買進突破單、低點掛賣出突破單，觸發一張就取消另一張")
     return dict(status="等待", levels=dict(up=LH, dn=LL), why="收盤突破區間就進場")
 
@@ -360,6 +369,13 @@ def size_line(N, e, stp):
         return f"部位：約 {units / 100000:.2f} 手（{units:,.0f} 美元），停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
     if N == "NAS":
         return f"部位：每點 1 美元的合約約 {risk_usd / dist:.2f} 口；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
+    if N == "EUR":
+        units = risk_usd / dist
+        return f"部位：約 {units / 100000:.2f} 手（{units:,.0f} 歐元）；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
+    if N == "GER":
+        return f"部位：每點 1 歐元的合約約 {risk_usd / 1.05 / dist:.2f} 口（歐元匯率約 1.05）；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
+    if N == "XAU":
+        return f"部位：約 {risk_usd / dist:.2f} 盎司；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
     return f"部位：約 {risk_usd / dist:.3f} ETH；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
 
 
@@ -374,6 +390,11 @@ def exit_text(sig):
     return "、".join(extra + [t])
 
 
+NOTE = {"NAS": "※ 價格是那斯達克期貨（NQ），Vest 報價可能差幾點，請用「停損距離」換算到自己的報價。",
+        "GER": "※ 價格是 DAX 現貨指數，Vest 的 GER40 報價會差一些，請用「停損距離」換算到自己的報價。",
+        "XAU": "※ 價格是黃金期貨（GC），比現貨高幾美元，請用「停損距離」換算。"}
+
+
 def signal_msg(S, sig, st):
     N = S["N"]; f = FMT[N]; s = sig["side"]; e = sig["entry"]; stp = sig["stop"]; risk = abs(e - stp)
     lines = [f"🔔 <b>{S['name']}</b>：{'做多' if s == 1 else '做空'} {NAMES[N]}",
@@ -382,21 +403,26 @@ def signal_msg(S, sig, st):
     if sig.get("tp"):
         lines.append(f"停利：{e + s * sig['tp'] * risk:.{f}f}")
     lines += [f"出場：{exit_text(sig)}", size_line(N, e, stp)]
-    if N == "NAS":
-        lines.append("※ 價格是那斯達克期貨（NQ），Vest 報價可能差幾點，請用「停損距離」換算到自己的報價。")
+    if N in NOTE:
+        lines.append(NOTE[N])
+    if S["kind"] == "brk":
+        lines.append("如果你已經照「掛單」推播掛好 OCO 單，這筆會自動成交，不用再動；成交後不要提早平倉。")
     return "\n".join(x for x in lines if x)
 
 
 def plan_msg(day, rows):
     out = [f"📋 <b>今日計畫</b>（交易日 {day:%m/%d}）"]
-    for N in ("JPY", "NAS", "ETH"):
+    for N in INS:
         st = rows.get(N)
-        if not st:
+        if not st or all(S.get("watch") for S in SETUPS if S["N"] == N):
             continue
-        out.append(f"\n<b>{NAMES[N]}</b>：" + ("⛔ 今天暫停（近期單邊趨勢日太多）" if st["pause"] else f"✅ 可以做（趨勢日比例在歷史第 {st['trend_pct']:.0%} 位置）"))
-        if not st["pause"]:
-            out.append(f"前日高 {st['pdh']:.{FMT[N]}f}／前日低 {st['pdl']:.{FMT[N]}f}／日 ATR {st['atr']:.{FMT[N]}f}／日線{'偏多' if st['T1'] > 0 else '偏空'}")
-    out.append("\n時間（台灣，冬令；夏令全部提早 1 小時）：16:00–20:00 倫敦區間、21:00 起紐約開盤區間、23:30 ETH 檢查、01:00 日圓平倉、05:50 那斯達克平倉、08:00 ETH 平倉。")
+        if N == "ETH" and st["pause"]:
+            out.append(f"\n<b>{NAMES[N]}</b>：⛔ 今天暫停（近期單邊趨勢日太多）")
+            continue
+        out.append(f"\n<b>{NAMES[N]}</b>：日 ATR {st['atr']:.{FMT[N]}f}／日線{'偏多' if st['T1'] > 0 else '偏空'}")
+    out.append("\n時間（台灣，冬令；夏令全部提早 1 小時）：16:30 那斯達克倫敦區間掛單、21:30 那斯達克／歐元／德國紐約區間掛單、23:00 德國美股開盤區間掛單、23:30 ETH 檢查；"
+               "01:00 歐元平倉、05:50 那斯達克倫敦單平倉、隔天 08:00 其他平倉。")
+    out.append("規則：收到「掛單」推播就把 OCO 單和停損、停利一次掛好，之後不手動干預。")
     return "\n".join(out)
 
 
@@ -423,10 +449,10 @@ def scan(now=None, push=True):
     today = tday(pd.DatetimeIndex([now]))[0]; key = f"{today:%Y-%m-%d}"
     board = dict(updated=str(now), day=key, instruments={}, setups=[])
     stats = {}; Z = {}
-    for N in ("JPY", "NAS", "ETH"):
+    for N in INS:
         try:
             m5, h1 = fetch(N, now)
-            st = day_stats(daily(h1), today); stats[N] = st; Z[N] = prep(m5)
+            st = day_stats(daily(h1, N), today, N); stats[N] = st; Z[N] = prep(m5)
             board["instruments"][N] = dict(name=NAMES[N], last=float(m5.c.iloc[-1]), last_t=str(m5.index[-1]), **st)
         except Exception as e:
             print(N, "資料失敗:", repr(e), file=sys.stderr)
@@ -438,7 +464,7 @@ def scan(now=None, push=True):
             continue
         sk = f"{key}:{S['id']}"; rec = state.setdefault("sig", {}).get(sk, {})
         news = news_today(today) if S.get("news_skip") and not rec.get("sent") else []
-        if news and not stats[N]["pause"]:
+        if news and (S.get("nopause") or not stats[N]["pause"]):
             sig = dict(status="不做", why="今天有美國重大數據（" + "、".join(news) + "），8:30 突破單滑價大，依規則不做")
         else:
             sig = eval_day(S, Z[N], stats[N], today)
@@ -453,21 +479,21 @@ def scan(now=None, push=True):
         if sig["status"] == "訊號" and not sig.get("pending"):
             row.update(side=sig["side"], entry=sig["entry"], stop=sig["stop"], t=sig["t"])
             if not rec.get("sent"):
-                if push:
+                if push and not S.get("watch"):
                     send(signal_msg(S, sig, stats[N]), title=S["name"], urgent=True)
                 rec = dict(sent=True, sig=sig); state["sig"][sk] = rec
             res = follow(rec["sig"], Z[N], N); row["result"] = res
-            if res.get("moved") and not rec.get("be_sent") and push:
+            if res.get("moved") and not rec.get("be_sent") and push and not S.get("watch"):
                 send(f"🛡️ {S['name']}：已漲到 1R，停損移到進場價 {rec['sig']['entry']:.{FMT[N]}f}", title=S["name"]); rec["be_sent"] = True
             if res["done"] and not rec.get("closed"):
                 rec["closed"] = True
                 j = close_entry(S, rec["sig"], res, Z[N], key, "即時")
                 journal.append(j)
-                if push:
+                if push and not S.get("watch"):
                     rv = j.get("review") or {}
                     send(f"{'✅' if res['R'] > 0 else '❌'} {S['name']}：{res['why']}，{res['R']:+.2f}R\n"
                          f"復盤：{rv.get('kind', '')}｜{rv.get('text', '')}\n詳細和 K 線圖：{PAGE}#{S['id']}", title=S["name"])
-        elif sig["status"] == "掛單中" and push and not rec.get("order_sent"):
+        elif sig["status"] == "掛單中" and push and not rec.get("order_sent") and not S.get("watch"):
             o = sig["orders"]; f = FMT[N]
             if S["kind"] == "williams":
                 msg = (f"📌 <b>{S['name']}</b>：掛兩張突破單（觸發一張就取消另一張）\n"
@@ -475,10 +501,13 @@ def scan(now=None, push=True):
                        f"出場：漲到 1R 後移到保本、紐約 12:00（台灣 01:00）平倉；沒觸發就在那時取消\n"
                        + size_line(N, o["buy_stop"], o["stop"]))
             elif S["kind"] == "brk":
-                msg = (f"📌 <b>{S['name']}</b>：掛兩張突破單（觸發一張就取消另一張）\n"
-                       f"買進停損單 {o['buy_stop']:.{f}f}（停損 {o['buy_sl']:.{f}f}）\n賣出停損單 {o['sell_stop']:.{f}f}（停損 {o['sell_sl']:.{f}f}）\n"
-                       f"出場：{exit_text(dict(exit=S['exit'], tp=S['tp'], be=S['be']))}\n"
-                       + size_line(N, o["buy_stop"], o["buy_sl"]))
+                tp = (f"\n停利：買單 {o['buy_tp']:.{f}f}／賣單 {o['sell_tp']:.{f}f}" if o.get("buy_tp") else "")
+                msg = (f"📌 <b>{S['name']}</b>：現在掛兩張突破單（觸發一張就取消另一張）\n"
+                       f"買進停損單 {o['buy_stop']:.{f}f}（停損 {o['buy_sl']:.{f}f}）\n賣出停損單 {o['sell_stop']:.{f}f}（停損 {o['sell_sl']:.{f}f}）{tp}\n"
+                       + (f"{tw(o['until'])} 前沒觸發就兩張都取消\n" if o.get("until") else "")
+                       + f"出場：{exit_text(dict(exit=S['exit'], tp=S['tp'], be=S['be']))}\n"
+                       + size_line(N, o["buy_stop"], o["buy_sl"]) + "\n掛好後不要手動平倉或跳過，獲利主要來自少數抱到最後的大單。"
+                       + (("\n" + NOTE[N]) if N in NOTE else ""))
             else:
                 msg = (f"📌 <b>{S['name']}</b>：{'做多' if o['side'] == 1 else '做空'}限價單 {o['limit']:.{f}f}\n停損 {o['stop']:.{f}f}，"
                        f"{tw(o['until'])} 前沒成交就取消；成交後{exit_text(dict(exit=S['exit']))}\n" + size_line(N, o["limit"], o["stop"]))

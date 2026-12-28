@@ -6,7 +6,7 @@ import numpy as np, pandas as pd
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, "docs")
 RDIR = os.path.join(DOCS, "reviews")
-FMT = {"JPY": 3, "NAS": 1, "ETH": 2}
+FMT = {"JPY": 3, "NAS": 1, "ETH": 2, "EUR": 5, "GER": 1, "XAU": 2}
 
 
 def baseline():
