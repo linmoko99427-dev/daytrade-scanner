@@ -26,11 +26,11 @@ ATR_ADJ = {"GER": 1.09}   # DAX 現貨只有白天行情；回測用 24 小時 C
 
 # ---------------- 策略設定（和回測相同） ----------------
 SETUPS = [
-    dict(id="ND", N="NAS", name="那斯達克 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
-    dict(id="NE", N="NAS", name="那斯達克 倫敦開盤很窄區間突破", kind="brk", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, stop=0.5, be=0, tp=0, exit="ny1650", trend="T2", nopause=True),
+    dict(id="ND", dir_filter=0.1, N="NAS", name="那斯達克 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
+    dict(id="NE", dir_filter=0.1, N="NAS", name="那斯達克 倫敦開盤很窄區間突破", kind="brk", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, stop=0.5, be=0, tp=0, exit="ny1650", trend="T2", nopause=True),
     dict(id="EA", N="EUR", name="（觀察）歐元 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), stop="other", be=1.0, tp=3, exit="ny12", nopause=True, watch=True),
-    dict(id="GF", N="GER", name="德國 美股開盤區間突破", kind="brk", rng=("ny", 570, 30), win=("ny", 600, 660), stop=0.25, be=0, tp=2, exit="tw08", nopause=True),
-    dict(id="GD", N="GER", name="德國 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
+    dict(id="GF", dir_filter=0.1, N="GER", name="德國 美股開盤區間突破", kind="brk", rng=("ny", 570, 30), win=("ny", 600, 660), stop=0.25, be=0, tp=2, exit="tw08", nopause=True),
+    dict(id="GD", dir_filter=0.1, N="GER", name="德國 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
     dict(id="EN", N="ETH", name="ETH 噪音區間動能", kind="noise", S=570, chk=11, k=1.0, sig_stop=1.5, exit="tw08", trend="T1"),
     dict(id="JB", N="JPY", name="（觀察）日圓 倫敦區間突破", kind="brk", rng=("lo", 480, 240), win=("ny", 480, 720), stop="other", be=0, tp=0, exit="ny12", nopause=True, watch=True),
     dict(id="XA", N="XAU", name="（觀察）黃金 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), stop="other", be=1.0, tp=3, exit="ny12", nopause=True, watch=True),
@@ -240,6 +240,13 @@ def eval_day(S, z, st, today):
             fix = 1 if fw.T2.iloc[0] == 1 else -1
         else:
             e600 = z.c.ewm(span=600).mean(); fix = 1 if z.c.iloc[-1] > e600.iloc[-1] else -1
+    if stop_entry and S.get("dir_filter") is not None:                    # 突破方向要和今天開盤以來的走勢一致（掛單時就知道）
+        dop = float(d.o.iloc[0]); kf = S["dir_filter"]
+        au = LH >= dop - kf * atr; ad = LL <= dop + kf * atr
+        if fix == 1 and not au or fix == -1 and not ad or not (au or ad):
+            return dict(status="不做", why=f"區間在今天開盤價（{dop:.{FMT[S['N']]}f}）的反方向，突破方向和今天走勢相反，依過濾規則不做")
+        if fix == 0 and au != ad:
+            fix = 1 if au else -1
     for t, r in d.iterrows():
         pc = prev_c; prev_c = r.c
         if t not in w.index or pc is None:
@@ -280,10 +287,10 @@ def eval_day(S, z, st, today):
         sd = (LH - LL) if S["stop"] == "other" else S["stop"] * atr
         tz_, a_, b_ = S["win"]                                             # 掛單有效到時段結束
         until = str((pd.Timestamp(today).tz_localize(NYZ if tz_ == "ny" else "Europe/London") + pd.Timedelta(minutes=b_)).tz_convert("UTC"))
-        if S.get("trend") == "T2":
-            e600 = z.c.ewm(span=600).mean(); fix = 1 if z.c.iloc[-1] > e600.iloc[-1] else -1
+        if fix != 0:
+            why1 = "只順 1 小時趨勢" if S.get("trend") == "T2" else "只做和今天走勢同方向"
             return dict(status="掛單中", levels=dict(up=LH, dn=LL), orders=dict(side=fix, one=LH if fix == 1 else LL, sl=(LH - sd) if fix == 1 else (LL + sd), until=until),
-                        why=f"只順 1 小時趨勢：在區間{'高點掛買進' if fix == 1 else '低點掛賣出'}突破單")
+                        why=f"{why1}：在區間{'高點掛買進' if fix == 1 else '低點掛賣出'}突破單")
         return dict(status="掛單中", levels=dict(up=LH, dn=LL), orders=dict(buy_stop=LH, sell_stop=LL, buy_sl=LH - sd, sell_sl=LL + sd, until=until,
                     buy_tp=LH + S["tp"] * sd if S.get("tp") else None, sell_tp=LL - S["tp"] * sd if S.get("tp") else None),
                     why="在區間高點掛買進突破單、低點掛賣出突破單，觸發一張就取消另一張")
@@ -511,7 +518,7 @@ def scan(now=None, push=True):
                        f"出場：漲到 1R 後移到保本、紐約 12:00（台灣 01:00）平倉；沒觸發就在那時取消\n"
                        + size_line(N, o["buy_stop"], o["stop"]))
             elif S["kind"] == "brk" and "one" in o:
-                msg = (f"📌 <b>{S['name']}</b>：現在掛一張{'買進' if o['side'] == 1 else '賣出'}停損單 {o['one']:.{f}f}（只做順 1 小時趨勢這一邊）\n停損 {o['sl']:.{f}f}\n"
+                msg = (f"📌 <b>{S['name']}</b>：現在掛一張{'買進' if o['side'] == 1 else '賣出'}停損單 {o['one']:.{f}f}（另一邊依規則不做）\n停損 {o['sl']:.{f}f}\n"
                        + (f"{tw(o['until'])} 前沒觸發就取消\n" if o.get("until") else "")
                        + f"出場：{exit_text(dict(exit=S['exit'], tp=S['tp'], be=S['be']))}\n" + size_line(N, o["one"], o["sl"])
                        + "\n掛好後不要手動平倉或跳過。" + (("\n" + NOTE[N]) if N in NOTE else ""))
