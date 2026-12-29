@@ -35,7 +35,7 @@
 被否決的情境也要保留在 setups（verdict 寫否決），監控程式不會盯它，但頁面會顯示。
 
 ## 6. 檢查與發布
-執行 `python3 trader_check.py`，有錯就修正（或把該情境改成否決並寫原因）直到通過。然後只 `git add docs/trader/plan.json docs/trader/plans/`，commit（訊息「交易員計畫 <id>」），push；失敗就 `git pull --rebase` 後重試，最多 4 次。不要修改其他檔案。
+執行 `python3 trader_check.py`，有錯就修正（或把該情境改成否決並寫原因）直到通過。然後只 `git add docs/trader/plan.json docs/trader/plans/`，commit（訊息「交易員計畫 <id>」），然後 `git push -f origin HEAD:claude/plan`（這個 session 只能推到 claude/plan 分支；監控程式每 5 分鐘會把它同步回網站）。失敗就重試，最多 4 次。不要修改其他檔案。
 
 ## 7. 回覆
 這次工作和之前在這個 session 裡做過的任何事情無關，只依照這份說明和最新檔案判斷，不要沿用上一次計畫的結論。

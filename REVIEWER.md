@@ -22,7 +22,7 @@
 根據證據提出修改，改 `docs/trader/handbook.md`（版本號加 0.1）並在 `docs/trader/changelog.json` 加一筆 {version, date, basis, what, why}。沒有足夠證據就不改。
 
 ## 5. 發布
-只 `git add docs/trader/reviews.json docs/trader/practice.json docs/trader/handbook.md docs/trader/changelog.json`，commit（「交易員復盤 YYYY-MM-DD」），push；失敗就 `git pull --rebase` 重試最多 4 次。
+只 `git add docs/trader/reviews.json docs/trader/practice.json docs/trader/handbook.md docs/trader/changelog.json`，commit（「交易員復盤 YYYY-MM-DD」），然後 `git push -f origin HEAD:claude/plan`（只能推到這個分支，監控程式會同步回網站）。失敗就重試，最多 4 次。
 
 ## 6. 回覆
 一行：今天復盤幾筆、合計 R、最重要的一個教訓。

@@ -346,13 +346,62 @@ def scan(now=None, draw=None):
     return st
 
 
+def sync_branch():
+    """分析師／復盤員只能推到 claude/plan 分支：把計畫、復盤、手冊同步回 main"""
+    import subprocess as sp
+    g = lambda *a: sp.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
+    if g("fetch", "-q", "origin", "claude/plan").returncode:
+        return
+    def show(p):
+        r = g("show", f"FETCH_HEAD:docs/trader/{p}")
+        return r.stdout if r.returncode == 0 else None
+    b = show("plan.json")
+    if b:
+        try:
+            bp = json.loads(b)
+            if bp.get("id") and bp.get("id") != load(PLAN, {}).get("id") and bp.get("id") > str(load(PLAN, {}).get("id") or ""):
+                save(PLAN, bp)
+        except Exception as e:
+            print("同步計畫失敗", repr(e), file=sys.stderr)
+    ls = g("ls-tree", "--name-only", "FETCH_HEAD", "docs/trader/plans/").stdout.split()
+    for f in ls:
+        dst = os.path.join(ROOT, f)
+        if not os.path.exists(dst):
+            os.makedirs(os.path.dirname(dst), exist_ok=True); open(dst, "w", encoding="utf-8").write(show("plans/" + os.path.basename(f)) or "")
+    b = show("reviews.json")
+    if b:
+        try:
+            cur = load(os.path.join(D, "reviews.json"), {}); new = json.loads(b); add = {k: v for k, v in new.items() if k not in cur}
+            if add:
+                cur.update(add); save(os.path.join(D, "reviews.json"), cur)
+        except Exception as e:
+            print("同步復盤失敗", repr(e), file=sys.stderr)
+    b = show("practice.json")
+    if b:
+        try:
+            P = load(os.path.join(D, "practice.json"), {}); have = {r["title"] for r in P.get("reviews", [])}
+            add = [r for r in json.loads(b).get("reviews", []) if r["title"] not in have]
+            if add:
+                P.setdefault("reviews", []).extend(add); save(os.path.join(D, "practice.json"), P)
+        except Exception as e:
+            print("同步檢討失敗", repr(e), file=sys.stderr)
+    b = show("changelog.json")
+    if b:
+        try:
+            if len(json.loads(b)) > len(load(os.path.join(D, "changelog.json"), [])):
+                open(os.path.join(D, "changelog.json"), "w", encoding="utf-8").write(b)
+                open(os.path.join(D, "handbook.md"), "w", encoding="utf-8").write(show("handbook.md") or "")
+        except Exception as e:
+            print("同步手冊失敗", repr(e), file=sys.stderr)
+
+
 def loop(hours):
     import scanner, subprocess as sp
     end = time.time() + hours * 3600
     while time.time() < end:
         try:
             sp.run(["git", "pull", "--rebase", "-q", "-X", "theirs"], cwd=ROOT, capture_output=True)
-            scan(); scanner.commit([D], "交易員監控更新")
+            sync_branch(); scan(); scanner.commit([D], "交易員監控更新")
         except Exception as e:
             print("本輪失敗:", repr(e), file=sys.stderr)
         nxt = (time.time() // 300 + 1) * 300 + 40
