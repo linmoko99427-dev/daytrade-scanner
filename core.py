@@ -50,7 +50,7 @@ ATR_ADJ = {"GER": 1.09}   # DAX 現貨只有白天行情；回測用 24 小時 C
 SETUPS = [
     dict(id="ND", dir_filter=0.1, watch=True, N="NAS", name="（觀察）那斯達克 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
     dict(id="NQ", dir_filter=0.1, watch=True, N="NAS", name="（觀察）那斯達克 紐約 8:15 區間突破", kind="brk", rng=("ny", 480, 15), win=("ny", 505, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
-    dict(id="NE", dir_filter=0.1, N="NAS", name="那斯達克 倫敦開盤很窄區間突破", kind="brk", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, stop=0.5, be=0, tp=0, exit="ny1650", trend="T2", nopause=True),
+    dict(id="NE", dir_filter=0.1, watch=True, N="NAS", name="（觀察）那斯達克 倫敦開盤很窄區間突破", kind="brk", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, stop=0.5, be=0, tp=0, exit="ny1650", trend="T2", nopause=True),
     dict(id="EA", N="EUR", name="（觀察）歐元 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), stop="other", be=1.0, tp=3, exit="ny12", nopause=True, watch=True),
     dict(id="GF", dir_filter=0.1, watch=True, N="GER", name="（觀察）德國 美股開盤區間突破", kind="brk", rng=("ny", 570, 30), win=("ny", 600, 660), stop=0.25, be=0, tp=2, exit="tw08", nopause=True),
     dict(id="GD", dir_filter=0.1, watch=True, N="GER", name="（觀察）德國 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
