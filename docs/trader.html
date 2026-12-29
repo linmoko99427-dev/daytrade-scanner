@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>交易員日誌</title>
+<meta name="theme-color" content="#1d2bd8">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6070,#9ea1b5);--line:light-dark(#dfe1e8,#262a40);--acc:#1d2bd8;--soft:light-dark(#f2f3f8,#181b2c);--up:light-dark(#0b7a55,#3ecf97);--dn:light-dark(#c0362c,#ff7a6e);--warn:light-dark(#9a6400,#f0b74a);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--grid:light-dark(#eceef3,#20243a)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--acc);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 12px}
+header h1{margin:0;font-size:20px}header p{margin:2px 0 0;font-size:13px;opacity:.85}
+header a{color:#fff}
+.tabs{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:10px 14px;border-bottom:1px solid var(--line);z-index:2;overflow-x:auto}
+.tabs button{flex-shrink:0;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:99px;padding:5px 14px;font-size:15px;white-space:nowrap}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{padding:12px 14px;max-width:760px;margin:0 auto}
+section{display:none}section.on{display:block}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:17px}
+.mute{color:var(--mute);font-size:14px}
+.up{color:var(--up)}.dn{color:var(--dn)}.warn{color:var(--warn)}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:600;background:var(--soft);margin-right:6px}
+.tag.go{background:var(--acc);color:#fff}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.kpi div{background:var(--soft);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--mute)}
+.kpi b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right}
+details{border-bottom:1px solid var(--line);padding:8px 0}
+details summary{cursor:pointer;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details img{width:100%;border-radius:8px;margin-top:8px}
+.setup{background:var(--soft);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:15px}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--mute);margin:4px 0}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.chart{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12px;display:none;white-space:nowrap;box-shadow:0 2px 8px #0002}
+.md h2{font-size:17px;margin:14px 0 4px}.md h3{font-size:15px;margin:10px 0 4px}.md ul{padding-left:20px;margin:4px 0}.md p{margin:6px 0}
+.lv{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}
+.lv span{white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>交易員日誌</h1>
+  <p id="upd">讀取中…</p>
+  <p><a href="core.html">核心策略頁</a></p>
+</header>
+<div class="tabs">
+  <button data-s="today" class="on">今日計畫</button>
+  <button data-s="log">交易日誌</button>
+  <button data-s="prac">練習成果</button>
+  <button data-s="book">交易手冊</button>
+</div>
+<main>
+<section id="today" class="on"></section>
+<section id="log"></section>
+<section id="prac"></section>
+<section id="book"></section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const NAME={XAU:"黃金",NAS:"那斯達克",ETH:"ETH",BTC:"BTC"};
+const DG={XAU:2,NAS:1,ETH:2,BTC:1};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num=(N,x)=>x==null?"—":Number(x).toLocaleString("en-US",{minimumFractionDigits:DG[N]??2,maximumFractionDigits:DG[N]??2});
+const tw=t=>t?new Date(t).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"—";
+const R=x=>x==null?"—":`<span class="${x>0?"up":x<0?"dn":""}">${x>0?"+":""}${(+x).toFixed(2)}R</span>`;
+const side=s=>s==1?"多":"空";
+const bust="?t="+Date.now();
+async function get(p,d){try{const r=await fetch(p+bust);if(!r.ok)return d;return p.endsWith(".md")?await r.text():await r.json()}catch(e){return d}}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button,section").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#"+b.dataset.s).classList.add("on");scrollTo(0,0)});
+
+function stats(rs){const n=rs.length,w=rs.filter(x=>x>0),l=rs.filter(x=>x<=0),s=rs.reduce((a,b)=>a+b,0);
+  const aw=w.length?w.reduce((a,b)=>a+b,0)/w.length:0,al=l.length?-l.reduce((a,b)=>a+b,0)/l.length:0;
+  return{n,win:n?w.length/n:0,sum:s,avg:n?s/n:0,pr:al?aw/al:null}}
+function kpi(st){return `<div class="kpi"><div>筆數<b>${st.n}</b></div><div>勝率<b>${st.n?Math.round(st.win*100)+"%":"—"}</b></div><div>合計<b>${st.n?(st.sum>0?"+":"")+st.sum.toFixed(2)+"R":"—"}</b></div><div>盈虧比<b>${st.pr?st.pr.toFixed(2):"—"}</b></div></div>`}
+
+// 累積 R 曲線：series = [{name,color,pts:[{t,label,v}]}]（v 為累積值）
+function lineChart(id,series){
+  const W=640,H=230,P={l:42,r:12,t:10,b:24};
+  const all=series.flatMap(s=>s.pts.map(p=>p.v)).concat([0]);
+  const n=Math.max(...series.map(s=>s.pts.length),2);
+  let lo=Math.min(...all),hi=Math.max(...all);if(hi-lo<1){hi+=.5;lo-=.5}
+  const X=i=>P.l+(W-P.l-P.r)*i/(n-1),Y=v=>P.t+(H-P.t-P.b)*(hi-v)/(hi-lo);
+  const step=Math.max(1,Math.ceil((hi-lo)/4));let grid="";
+  for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)grid+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${P.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}R</text>`;
+  grid+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mute)" stroke-width="1"/>`;
+  const paths=series.map(s=>`<path d="${s.pts.map((p,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(p.v).toFixed(1)).join("")}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>`).join("");
+  const xl=`<text x="${P.l}" y="${H-6}" font-size="11" fill="var(--mute)">第 1 筆</text><text x="${W-P.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">第 ${n} 筆</text>`;
+  const el=$(id);
+  el.innerHTML=`<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div><div class="chart"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="累積 R 曲線">${grid}${paths}${xl}<line class="cx" y1="${P.t}" y2="${H-P.b}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/></svg><div class="tip"></div></div>`;
+  const svg=el.querySelector("svg"),tip=el.querySelector(".tip"),cx=el.querySelector(".cx");
+  const move=e=>{const r=svg.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left;const i=Math.max(0,Math.min(n-1,Math.round(((x/r.width*W)-P.l)/(W-P.l-P.r)*(n-1))));
+    cx.setAttribute("x1",X(i));cx.setAttribute("x2",X(i));cx.setAttribute("visibility","visible");
+    tip.innerHTML=`第 ${i+1} 筆`+series.map(s=>s.pts[i]?`<br><span style="color:${s.color}">●</span> ${s.name} ${s.pts[i].v>0?"+":""}${s.pts[i].v.toFixed(2)}R${s.pts[i].label?"｜"+esc(s.pts[i].label):""}`:"").join("");
+    tip.style.display="block";tip.style.left=Math.min(r.width-170,Math.max(0,x-80))+"px";tip.style.top="28px"};
+  svg.addEventListener("mousemove",move);svg.addEventListener("touchmove",move,{passive:true});svg.addEventListener("touchstart",move,{passive:true});
+  svg.addEventListener("mouseleave",()=>{tip.style.display="none";cx.setAttribute("visibility","hidden")});
+}
+const cum=(arr,f,lab)=>{let s=0;return arr.map(x=>({v:(s+=f(x)),label:lab?lab(x):""}))};
+
+function groupTable(rows,key,title){const g={};rows.forEach(r=>{const k=key(r);(g[k]=g[k]||[]).push(r.R)});
+  return `<h3>${title}</h3><table><tr><th>分組</th><th class="n">筆數</th><th class="n">勝率</th><th class="n">每筆</th><th class="n">合計</th></tr>`+
+  Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([k,v])=>{const s=stats(v);return `<tr><td>${esc(k)}</td><td class="n">${s.n}</td><td class="n">${Math.round(s.win*100)}%</td><td class="n">${R(s.avg)}</td><td class="n">${R(s.sum)}</td></tr>`}).join("")+`</table>`}
+function monthTable(rows){const g={};rows.forEach(r=>{const k=(r.t_exit||r.day||"").slice(0,7);(g[k]=g[k]||[]).push(r.R)});
+  return `<h3>每月損益</h3><table><tr><th>月份</th><th class="n">筆數</th><th class="n">勝率</th><th class="n">合計</th></tr>`+
+  Object.keys(g).sort().reverse().map(k=>{const s=stats(g[k]);return `<tr><td>${k}</td><td class="n">${s.n}</td><td class="n">${Math.round(s.win*100)}%</td><td class="n">${R(s.sum)}</td></tr>`}).join("")+`</table>`}
+
+function tradeRow(t){
+  const rv=t.review||{};
+  return `<details><summary><b>${NAME[t.N]} ${side(t.side)}</b> <span class="tag">${esc(t.status)}</span>${R(t.R)} <span class="mute">${tw(t.t_fill||t.t_plan)}</span></summary>
+  <div class="mute">${esc(t.plan_title||"")}｜${t.type=="limit"?"限價":"收盤突破後市價"} ${num(t.N,t.entry)}（成交 ${num(t.N,t.fill)}）｜停損 ${num(t.N,t.sl)}｜停利 ${num(t.N,t.tp)}｜出場 ${num(t.N,t.exit)} ${tw(t.t_exit)}</div>
+  ${t.path?`<div class="mute">最大浮盈 ${t.path.mfe}R，最大浮虧 ${t.path.mae}R</div>`:""}
+  <p><b>分析師理由：</b>${esc(t.why||"—")}</p>
+  <p><b>風控：</b>${esc((t.risk||{}).verdict||"—")}。${esc((t.risk||{}).note||"")}</p>
+  <p><b>復盤：</b>${rv.text?esc(rv.text):"<span class=mute>等收盤後的復盤員補上</span>"}</p>
+  ${rv.lesson?`<p><b>教訓：</b>${esc(rv.lesson)}</p>`:""}
+  ${t.chart?`<img loading="lazy" src="${t.chart}${bust}" alt="${NAME[t.N]} 復盤圖">`:""}</details>`}
+
+function md(s){return s.split(/\n/).map(l=>l.startsWith("### ")?`<h3>${esc(l.slice(4))}</h3>`:l.startsWith("## ")?`<h2>${esc(l.slice(3))}</h2>`:l.startsWith("# ")?`<h2>${esc(l.slice(2))}</h2>`:/^\s*[-*] /.test(l)?`<ul><li>${esc(l.replace(/^\s*[-*] /,""))}</li></ul>`:l.trim()?`<p>${esc(l)}</p>`:"").join("").replace(/<\/ul><ul>/g,"")}
+
+(async()=>{
+  const [st,plan,trades,prac,book,chg,core,rvs]=await Promise.all([get("trader/state.json",{}),get("trader/plan.json",{}),get("trader/trades.json",[]),get("trader/practice.json",{}),get("trader/handbook.md",""),get("trader/changelog.json",[]),get("core_journal.json",[]),get("trader/reviews.json",{})]);
+  trades.forEach(t=>{if(rvs[t.sid])t.review=rvs[t.sid]});
+  $("#upd").textContent=`行情更新 ${tw(st.updated)}｜計畫 ${plan.title||"尚無"}`;
+
+  // ---- 今日計畫
+  let h="";
+  if(plan.id){
+    const mine=trades.filter(t=>t.plan_id==plan.id);
+    h+=`<div class="card"><h3>${esc(plan.title)}</h3><div class="mute">計畫存檔 ${tw(plan.t)}（開盤前寫好，之後不修改）｜有效到 ${tw(plan.valid_until)}</div><p><b>${esc(plan.headline||"")}</b></p>`;
+    (plan.items||[]).forEach(it=>{h+=`<p><span class="tag">${NAME[it.N]}</span><b>${esc(it.bias||"")}</b>　${esc(it.analysis||"")}</p>`});
+    (plan.setups||[]).forEach(s=>{const t=mine.find(x=>x.sid==s.sid)||{};const rk=s.risk||{};
+      h+=`<div class="setup"><b>${NAME[s.N]} ${side(s.side)}</b> <span class="tag ${t.status=="已觸發"||t.status=="持倉"?"go":""}">${esc(t.status||"等待")}</span>${t.R!=null?R(t.R):""}<br>
+      ${s.type=="limit"?"限價掛單":"5 分鐘收盤突破後市價"} <b>${num(s.N,s.entry)}</b>｜停損 ${num(s.N,s.sl)}｜停利 ${num(s.N,s.tp)}｜盈虧比 ${(Math.abs(s.tp-s.entry)/Math.abs(s.entry-s.sl)).toFixed(2)}<br>
+      <span class="mute">條件：${esc(s.why||"")}</span><br><span class="mute">風控：${esc(rk.verdict||"—")}。${esc(rk.note||"")}</span></div>`});
+    if(!(plan.setups||[]).length)h+=`<p class="mute">這個時段沒有交易機會。</p>`;
+    if(plan.no_trade)h+=`<p class="mute">不做的情況：${esc(plan.no_trade)}</p>`;
+    if(plan.news)h+=`<p class="mute">消息：${esc(plan.news)}</p>`;
+    h+=`</div>`;
+  }else h+=`<div class="card"><h3>還沒有計畫</h3><p class="mute">分析師會在台灣時間 08:10、14:10、20:10 開盤前寫計畫。</p></div>`;
+  ["XAU","NAS","ETH","BTC"].forEach(N=>{const s=(st.ins||{})[N]||{};
+    h+=`<details class="card"><summary><b>${NAME[N]}</b> ${num(N,s.price)} <span class="mute">日線${esc(s.daily_bias||"")}｜日波動 ${num(N,s.atr_d)}</span>${s.error?` <span class="warn">資料錯誤</span>`:""}</summary>
+    <div class="lv">${Object.entries(s.levels||{}).map(([k,v])=>`<span><span class="mute">${esc(k)}</span> ${num(N,v)}</span>`).join("")}</div>
+    <img loading="lazy" src="trader/charts/${N}.png${bust}" alt="${NAME[N]} 四週期圖"></details>`});
+  $("#today").innerHTML=h;
+
+  // ---- 交易日誌（前瞻模擬盤）
+  const closed=trades.filter(t=>t.R!=null).sort((a,b)=>a.t_exit<b.t_exit?-1:1);
+  const start=closed.length?closed[0].t_fill:null;
+  const ctrl=core.filter(t=>t.id=="EN"&&t.R!=null&&start&&t.fill>=start).sort((a,b)=>a.fill<b.fill?-1:1);
+  h=`<div class="card"><h3>前瞻模擬盤</h3><p class="mute">只算開盤前寫好的計畫，程式依推播價位自動結算（已扣成本）。對照組是同期 ETH 噪音區間機械策略。</p>${kpi(stats(closed.map(t=>t.R)))}<div id="fwdc"></div>
+  <p class="mute">對照組同期：${ctrl.length} 筆，合計 ${R(ctrl.reduce((a,b)=>a+b.R,0))}</p></div>`;
+  if(closed.length){h+=`<div class="card">${groupTable(closed,t=>NAME[t.N],"依商品")}${groupTable(closed,t=>t.session||"其他","依時段")}${groupTable(closed,t=>t.kind||"未分類","依情境類型")}${monthTable(closed)}</div>`}
+  const other=trades.filter(t=>t.R==null&&t.status!="等待").slice(-30).reverse();
+  h+=`<div class="card"><h3>每一筆交易</h3>${closed.slice().reverse().map(tradeRow).join("")||"<p class=mute>還沒有結束的交易。</p>"}</div>`;
+  if(other.length)h+=`<div class="card"><h3>沒成交、錯過、否決</h3>${other.map(t=>`<div class="mute">${tw(t.t_plan)} ${NAME[t.N]} ${side(t.side)} ${num(t.N,t.entry)}：<b>${esc(t.status)}</b>${t.status=="否決"?"（"+esc((t.risk||{}).note||"")+"）":""}</div>`).join("")}</div>`;
+  $("#log").innerHTML=h;
+  if(closed.length)lineChart("#fwdc",[{name:"我（前瞻）",color:"var(--s1)",pts:cum(closed,t=>t.R,t=>NAME[t.N]+" "+tw(t.t_exit))},...(ctrl.length?[{name:"機械對照組",color:"var(--s2)",pts:cum(ctrl,t=>t.R)}]:[])]);
+
+  // ---- 練習成果（歷史重播）
+  const P=(prac.trades||[]);
+  h=`<div class="card"><h3>歷史重播練習</h3><p class="mute">${esc(prac.note||"隨機抽歷史日子，逐段揭露 K 線，像真實盯盤一樣決定。和同一天的機械規則比較。")}</p>${kpi(stats(P.map(t=>t.R)))}<div id="pracc"></div>
+  ${P.length?`<p class="mute">機械對照組同樣日子：${kpi(stats(P.filter(t=>t.ctrl!=null).map(t=>t.ctrl))).replace('class="kpi"','class="kpi" style="opacity:.85"')}</p>`:""}</div>`;
+  if(P.length)h+=`<div class="card">${groupTable(P,t=>NAME[t.N]||t.N,"依商品")}${groupTable(P,t=>t.session||"其他","依時段")}${groupTable(P,t=>t.kind||"未分類","依情境類型")}${monthTable(P.map(t=>({...t,t_exit:t.day})))}</div>`;
+  (prac.reviews||[]).slice().reverse().forEach(r=>{h+=`<details class="card"><summary><b>${esc(r.title)}</b> <span class="mute">${esc(r.date||"")}</span></summary><div class="md">${md(r.text||"")}</div></details>`});
+  if(P.length)h+=`<div class="card"><h3>練習紀錄</h3>${P.slice().reverse().slice(0,80).map(t=>`<details><summary><b>${NAME[t.N]||t.N} ${side(t.side)}</b> ${R(t.R)} <span class="mute">${esc(t.day)}｜對照 ${t.ctrl==null?"—":R(t.ctrl)}</span></summary><p>${esc(t.why||"")}</p>${t.lesson?`<p class="mute">復盤：${esc(t.lesson)}</p>`:""}</details>`).join("")}</div>`;
+  $("#prac").innerHTML=h;
+  if(P.length)lineChart("#pracc",[{name:"我（重播練習）",color:"var(--s1)",pts:cum(P,t=>t.R,t=>(NAME[t.N]||t.N)+" "+t.day)},{name:"機械對照組",color:"var(--s2)",pts:cum(P,t=>t.ctrl||0)}]);
+
+  // ---- 交易手冊
+  h=`<div class="card md">${book?md(book):"<p class=mute>手冊建立中。</p>"}</div>`;
+  if(chg.length)h+=`<div class="card"><h3>改版紀錄</h3>${chg.slice().reverse().map(c=>`<details><summary><b>${esc(c.version)}</b> <span class="mute">${esc(c.date)}｜根據 ${esc(c.basis||"")}</span></summary><p>${esc(c.what)}</p><p class="mute">原因：${esc(c.why)}</p></details>`).join("")}</div>`;
+  $("#book").innerHTML=h;
+})();
+</script>
+</body>
+</html>

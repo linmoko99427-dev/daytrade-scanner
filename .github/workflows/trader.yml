@@ -1,0 +1,51 @@
+name: 交易員監控
+# 交易員監控：一次連續運行約 5 小時 40 分（每 5 分鐘），結束前自動啟動下一輪。
+# 每小時的排程是備援：若連續運行中斷，下一個整點附近會重新啟動。
+on:
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: trader
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝套件與中文字型
+        run: |
+          pip install -q pandas numpy matplotlib
+          sudo apt-get install -y -qq fonts-noto-cjk >/dev/null 2>&1 || true
+      - name: 設定 git
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: 連續掃描
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          OANDA_TOKEN: ${{ secrets.OANDA_TOKEN }}
+          TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
+          ACCOUNT_USD: ${{ vars.ACCOUNT_USD }}
+          RISK_PCT: ${{ vars.RISK_PCT }}
+          EQUITY_USD: ${{ vars.EQUITY_USD }}
+          EVAL_START: ${{ vars.EVAL_START }}
+        run: python3 trader.py --loop 5.65
+      - name: 啟動下一輪
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/trader.yml/dispatches" \
+            -d '{"ref":"main"}'
