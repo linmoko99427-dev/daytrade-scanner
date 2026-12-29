@@ -1,5 +1,5 @@
 """核心日內動能掃描器，每 5 分鐘一次。2026/12/28 改成新版（2020–24 年挑選、2025–26 年盲測通過）：
-- 那斯達克：紐約 8:00 後 30 分鐘窄區間突破（抱到台灣 08:00）、倫敦 8:00 後 30 分鐘很窄區間突破（收盤前平倉）
+- 那斯達克：倫敦 8:00 後 30 分鐘很窄區間突破（收盤前平倉）；紐約 8:30 區間版本改觀察組（手動掛單來不及）
 - 德國指數：紐約 9:30 後 30 分鐘區間突破、紐約 8:00 後 30 分鐘窄區間突破（都抱到台灣 08:00）
 - ETH：噪音區間動能（台灣 23:30 檢查一次，只做順日線方向）
 - 觀察組（只記錄、不推播）：歐元、日圓倫敦區間、黃金兩個區間突破
@@ -15,7 +15,29 @@ CJOURNAL = os.path.join(DOCS, "core_journal.json")
 CBOARD = os.path.join(DOCS, "core.json")
 CDAYS = os.path.join(DOCS, "core_days.json")
 ACCOUNT = float(os.environ.get("ACCOUNT_USD") or 2500)
-RISK = float(os.environ.get("RISK_PCT") or 0.25)
+RISK = float(os.environ.get("RISK_PCT") or 0.35)          # 基本每筆風險（%）；離底線近時自動降低
+FLOOR = ACCOUNT * (1 - float(os.environ.get("MAX_DD_PCT") or 7) / 100)   # Vest 固定底線（不隨淨值上調）
+TARGET = ACCOUNT * (1 + float(os.environ.get("TARGET_PCT") or 10) / 100)
+EVAL_START = os.environ.get("EVAL_START") or "2026-12-30"   # 從這天起，假設每筆推播都照做，用來估計目前淨值
+CUR_EQ = ACCOUNT; CUR_RISK = RISK
+
+
+def risk_tier(eq):
+    """離固定底線越近，每筆風險越低（回測：爆倉率 12% → 約 0%，通過率不變，通過天數多約 15 天）"""
+    buf = eq - FLOOR; u = ACCOUNT / 100
+    return RISK if buf > 6 * u else (0.15 if buf > 4 * u else (0.10 if buf > 2 * u else 0.05))
+
+
+def track_equity(journal):
+    """估計目前淨值：EVAL_START 之後、推播出去的策略（不含觀察組）每筆都照做，依當時淨值和風險等級複利"""
+    if os.environ.get("EQUITY_USD"):
+        eq = float(os.environ["EQUITY_USD"]); return eq, risk_tier(eq), "手動輸入"
+    eq = ACCOUNT
+    done = [j for j in journal if j.get("source", "即時") == "即時" and j["id"] in SID and not SID[j["id"]].get("watch")
+            and j.get("R") is not None and j.get("exit_t") and j["day"] >= EVAL_START]
+    for j in sorted(done, key=lambda j: j["exit_t"]):
+        eq += j["R"] * eq * risk_tier(eq) / 100
+    return eq, risk_tier(eq), f"{EVAL_START} 起照推播全做的估計"
 PAGE = os.environ.get("PAGE_URL", "https://linmoko99427-dev.github.io/daytrade-scanner/") + "core.html"
 NYZ = "America/New_York"
 NAMES = {"JPY": "美元/日圓", "NAS": "那斯達克", "ETH": "ETH", "EUR": "歐元/美元", "GER": "德國指數", "XAU": "黃金"}
@@ -26,7 +48,8 @@ ATR_ADJ = {"GER": 1.09}   # DAX 現貨只有白天行情；回測用 24 小時 C
 
 # ---------------- 策略設定（和回測相同） ----------------
 SETUPS = [
-    dict(id="ND", dir_filter=0.1, N="NAS", name="那斯達克 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
+    dict(id="ND", dir_filter=0.1, watch=True, N="NAS", name="（觀察）那斯達克 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
+    dict(id="NQ", dir_filter=0.1, watch=True, N="NAS", name="（觀察）那斯達克 紐約 8:15 區間突破", kind="brk", rng=("ny", 480, 15), win=("ny", 505, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
     dict(id="NE", dir_filter=0.1, N="NAS", name="那斯達克 倫敦開盤很窄區間突破", kind="brk", rng=("lo", 480, 30), win=("lo", 510, 570), maxw=0.15, stop=0.5, be=0, tp=0, exit="ny1650", trend="T2", nopause=True),
     dict(id="EA", N="EUR", name="（觀察）歐元 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), stop="other", be=1.0, tp=3, exit="ny12", nopause=True, watch=True),
     dict(id="GF", dir_filter=0.1, N="GER", name="德國 美股開盤區間突破", kind="brk", rng=("ny", 570, 30), win=("ny", 600, 660), stop=0.25, be=0, tp=2, exit="tw08", nopause=True),
@@ -378,22 +401,22 @@ def tw(t):
 
 
 def size_line(N, e, stp):
-    risk_usd = ACCOUNT * RISK / 100; dist = abs(e - stp)
+    risk_usd = CUR_EQ * CUR_RISK / 100; dist = abs(e - stp); ACCOUNT, RISK = CUR_EQ, CUR_RISK
     if dist <= 0:
         return ""
     if N == "JPY":
         units = risk_usd * e / dist
-        return f"部位：約 {units / 100000:.2f} 手（{units:,.0f} 美元），停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
+        return f"部位：約 {units / 100000:.2f} 手（{units:,.0f} 美元），停損約 {risk_usd:.1f} 美元（估計淨值 {ACCOUNT:,.0f} 的 {RISK}%，離底線還有 {ACCOUNT - FLOOR:,.0f} 美元）"
     if N == "NAS":
-        return f"部位：每點 1 美元的合約約 {risk_usd / dist:.2f} 口；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
+        return f"部位：每點 1 美元的合約約 {risk_usd / dist:.2f} 口；停損約 {risk_usd:.1f} 美元（估計淨值 {ACCOUNT:,.0f} 的 {RISK}%，離底線還有 {ACCOUNT - FLOOR:,.0f} 美元）"
     if N == "EUR":
         units = risk_usd / dist
-        return f"部位：約 {units / 100000:.2f} 手（{units:,.0f} 歐元）；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
+        return f"部位：約 {units / 100000:.2f} 手（{units:,.0f} 歐元）；停損約 {risk_usd:.1f} 美元（估計淨值 {ACCOUNT:,.0f} 的 {RISK}%，離底線還有 {ACCOUNT - FLOOR:,.0f} 美元）"
     if N == "GER":
-        return f"部位：每點 1 歐元的合約約 {risk_usd / 1.05 / dist:.2f} 口（歐元匯率約 1.05）；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
+        return f"部位：每點 1 歐元的合約約 {risk_usd / 1.05 / dist:.2f} 口（歐元匯率約 1.05）；停損約 {risk_usd:.1f} 美元（估計淨值 {ACCOUNT:,.0f} 的 {RISK}%，離底線還有 {ACCOUNT - FLOOR:,.0f} 美元）"
     if N == "XAU":
-        return f"部位：約 {risk_usd / dist:.2f} 盎司；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
-    return f"部位：約 {risk_usd / dist:.3f} ETH；停損約 {risk_usd:.1f} 美元（帳戶 {ACCOUNT:,.0f} 的 {RISK}%）"
+        return f"部位：約 {risk_usd / dist:.2f} 盎司；停損約 {risk_usd:.1f} 美元（估計淨值 {ACCOUNT:,.0f} 的 {RISK}%，離底線還有 {ACCOUNT - FLOOR:,.0f} 美元）"
+    return f"部位：約 {risk_usd / dist:.3f} ETH；停損約 {risk_usd:.1f} 美元（估計淨值 {ACCOUNT:,.0f} 的 {RISK}%，離底線還有 {ACCOUNT - FLOOR:,.0f} 美元）"
 
 
 def exit_text(sig):
@@ -464,7 +487,10 @@ def scan(now=None, push=True):
     now = now or pd.Timestamp.now(tz="UTC")
     state = load(CSTATE, {}); journal = load(CJOURNAL, [])
     today = tday(pd.DatetimeIndex([now]))[0]; key = f"{today:%Y-%m-%d}"
-    board = dict(updated=str(now), day=key, instruments={}, setups=[])
+    global CUR_EQ, CUR_RISK
+    CUR_EQ, CUR_RISK, how = track_equity(journal)
+    board = dict(updated=str(now), day=key, instruments={}, setups=[],
+                 acct=dict(eq=round(CUR_EQ, 1), floor=round(FLOOR, 1), target=round(TARGET, 1), buffer=round(CUR_EQ - FLOOR, 1), risk=CUR_RISK, base=RISK, how=how))
     stats = {}; Z = {}
     for N in INS:
         try:
@@ -577,7 +603,7 @@ def log_days(key, board, source="即時"):
 
 CWEEK = os.path.join(DOCS, "core_weekly.json")
 CFILLS = os.path.join(DOCS, "fills.json")
-RISK_USD = float(os.environ.get("ACCOUNT_USD") or 2500) * float(os.environ.get("RISK_PCT") or 0.25) / 100
+RISK_USD = ACCOUNT * RISK / 100
 
 
 def fill_R(j, f):

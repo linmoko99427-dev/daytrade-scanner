@@ -38,6 +38,8 @@ jobs:
           TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
           ACCOUNT_USD: ${{ vars.ACCOUNT_USD }}
           RISK_PCT: ${{ vars.RISK_PCT }}
+          EQUITY_USD: ${{ vars.EQUITY_USD }}
+          EVAL_START: ${{ vars.EVAL_START }}
         run: python3 core.py --loop 5.65
       - name: 啟動下一輪
         if: always()
