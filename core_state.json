@@ -1,9 +1,6 @@
 {
- "plan_sent": "2026-12-30",
+ "plan_sent": "2026-12-31",
  "sig": {
-  "2026-12-25:JP": {
-   "order_sent": true
-  },
   "2026-12-28:JP": {
    "sent": true,
    "sig": {
