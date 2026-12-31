@@ -595,7 +595,8 @@
      "moved": 0.313,
      "width": 0.211
     }
-   }
+   },
+   "closed": true
   },
   "2026-12-31:EA": {
    "sent": true,
@@ -619,7 +620,8 @@
      "moved": 0.289,
      "width": 0.221
     }
-   }
+   },
+   "closed": true
   },
   "2026-12-31:XA": {
    "sent": true,
