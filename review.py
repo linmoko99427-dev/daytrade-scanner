@@ -50,7 +50,7 @@ def make(S, sig, res, ctx, ps):
     if ctx.get("trend_pct") is not None:
         checks.append(("近期不是單邊行情（暫停條件）", ctx["trend_pct"] <= 2 / 3, f"趨勢日比例在歷史第 {ctx['trend_pct']:.0%} 位置"))
     if "T1" in ctx and ctx["T1"] is not None:
-        (checks if sid == "EN" else info).append(("順日線趨勢", ctx["T1"] == s, "日線偏多" if ctx["T1"] > 0 else "日線偏空"))
+        (checks if sid in ("EN", "GN") else info).append(("順日線趨勢", ctx["T1"] == s, "日線偏多" if ctx["T1"] > 0 else "日線偏空"))
     if ctx.get("T2") is not None:
         (checks if sid == "N3" else info).append(("順 1 小時趨勢", ctx["T2"] == s, ""))
     if ctx.get("width") is not None:

@@ -56,6 +56,7 @@ SETUPS = [
     dict(id="GD", dir_filter=0.1, watch=True, N="GER", name="（觀察）德國 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True),
     dict(id="EN", N="ETH", name="ETH 噪音區間動能", kind="noise", S=570, chk=11, k=1.0, sig_stop=1.5, exit="tw08", trend="T1"),
     dict(id="JB", N="JPY", name="（觀察）日圓 倫敦區間突破", kind="brk", rng=("lo", 480, 240), win=("ny", 480, 720), stop="other", be=0, tp=0, exit="ny12", nopause=True, watch=True),
+    dict(id="GN", N="XAU", name="黃金 噪音區間動能（每 30 分檢查）", kind="noise", S=570, checks=tuple(range(630, 960, 30)), k=1.0, sig_stop=1.5, exit="ny16", trend="T1", nopause=True),
     dict(id="XA", N="XAU", name="（觀察）黃金 紐約開盤區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), stop="other", be=1.0, tp=3, exit="ny12", nopause=True, watch=True),
     dict(id="XD", N="XAU", name="（觀察）黃金 紐約開盤窄區間突破", kind="brk", rng=("ny", 480, 30), win=("ny", 510, 570), maxw=0.3, stop="other", be=1.0, tp=0, exit="tw08", nopause=True, watch=True),
 ]
@@ -214,6 +215,8 @@ def eval_day(S, z, st, today):
                 ctx = dict(T1=st["T1"], T2=_i(r.T2), trend_pct=st["trend_pct"], LH=up, LL=dn)
                 return dict(status="訊號", t=str(t), side=s, entry=e, stop=O, tp=0, be=S["be"], exit=S["exit"], fill_bar=str(t), ctx=ctx)
         return dict(status="掛單中", orders=dict(buy_stop=up, sell_stop=dn, stop=O), why="上下兩張突破單，觸發一張就取消另一張，紐約 12:00（台灣 01:00）沒觸發就取消")
+    if S["kind"] == "noise" and S.get("checks"):
+        return eval_noise_multi(S, z, st, today, d)
     if S["kind"] == "noise":
         dd = d[(d.nym >= S["S"]) & (d.nym < 960)]
         if len(dd) == 0 or dd.nym.iloc[0] != S["S"]:
@@ -234,7 +237,7 @@ def eval_day(S, z, st, today):
         if len(dd) <= S["chk"] + 1:
             return dict(status="等待", why="下一根開盤進場")
         e = float(dd.o.iloc[S["chk"] + 1]); t = dd.index[S["chk"] + 1]
-        ctx = dict(T1=st["T1"], trend_pct=st["trend_pct"], LH=up, LL=dn)
+        ctx = dict(T1=st["T1"], trend_pct=st["trend_pct"], LH=up, LL=dn, ext=round((abs(c / O - 1) - sig) / sig, 2))
         return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * S["sig_stop"] * sig * O, tp=0, be=0, exit="tw08", fill_bar=str(t), ctx=ctx)
     # 區間類
     if S["rng"] == "pd":
@@ -341,6 +344,52 @@ def retest_track(S, d, k, s, lv, atr, t):
     return dict(status="掛單中", orders=dict(limit=lv, stop=lv - s * S["stop"] * atr, side=s, until=str(end)), why="突破後掛限價單等回踩，3 小時內有效")
 
 
+def noise_sigma_at(z, today, S, cm):
+    """某個檢查時間（紐約分鐘 cm，K 線收盤時間）的 σ：過去 14 天同一時間的 |收盤/09:30 開盤 − 1| 平均"""
+    vals = []
+    for dday in sorted(z.day.unique()):
+        if dday >= today:
+            break
+        dd = z[(z.day == dday) & (z.nym >= S["S"]) & (z.nym < 960)]
+        if len(dd) == 0 or dd.nym.iloc[0] != S["S"]:
+            continue
+        b = dd[dd.nym == cm - 5]
+        if len(b):
+            vals.append(abs(float(b.c.iloc[0]) / float(dd.o.iloc[0]) - 1))
+    vals = vals[-14:]
+    return float(np.mean(vals)) if len(vals) >= 10 else None
+
+
+def eval_noise_multi(S, z, st, today, d):
+    """黃金版：10:30–15:30 每 30 分鐘檢查一次，當天第一次成立就在下一根開盤進場，紐約 16:00 平倉"""
+    dd = d[(d.nym >= S["S"]) & (d.nym < 960)]
+    if len(dd) == 0 or dd.nym.iloc[0] != S["S"]:
+        return dict(status="等待", why="紐約 9:30 開盤後，10:30–15:30（台灣 23:30–04:30，夏令早 1 小時）每 30 分鐘檢查")
+    O = float(dd.o.iloc[0]); hlc = (dd.h + dd.l + dd.c) / 3; last_sig = None
+    for cm in S["checks"]:
+        b = dd[dd.nym == cm - 5]
+        if len(b) == 0:
+            break
+        sig = noise_sigma_at(z, today, S, cm)
+        if sig is None:
+            continue
+        q = dd.index.get_loc(b.index[0]); c = float(b.c.iloc[0]); twap = float(hlc.iloc[: q + 1].mean())
+        up = O * (1 + S["k"] * sig); dn = O * (1 - S["k"] * sig); last_sig = (cm, up, dn)
+        s = 1 if (c > up and c > twap) else (-1 if (c < dn and c < twap) else 0)
+        if s == 0 or st["T1"] != s:
+            continue
+        ext = (abs(c / O - 1) - sig) / sig
+        if q + 1 >= len(dd):
+            return dict(status="等待", why=f"{cm // 60}:{cm % 60:02d} 訊號成立，下一根開盤進場")
+        e = float(dd.o.iloc[q + 1]); t = dd.index[q + 1]
+        ctx = dict(T1=st["T1"], trend_pct=st["trend_pct"], LH=up, LL=dn, ext=round(ext, 2), check=f"{cm // 60}:{cm % 60:02d}")
+        return dict(status="訊號", t=str(t), side=s, entry=e, stop=e - s * S["sig_stop"] * sig * O, tp=0, be=0, exit=S["exit"], fill_bar=str(t), ctx=ctx)
+    if dd.nym.iloc[-1] >= 955:
+        return dict(status="不做", why="今天 10:30–15:30 都沒有順日線趨勢的噪音區間突破")
+    lv = dict(up=last_sig[1], dn=last_sig[2]) if last_sig else None
+    return dict(status="等待", why=f"還沒有訊號；下一次檢查每逢整點／半點（日線{'偏多，只做多' if st['T1'] > 0 else '偏空，只做空'}）", levels=lv)
+
+
 def noise_sigma(z, today, S):
     vals = []
     for dday in sorted(z.day.unique()):
@@ -360,6 +409,8 @@ def exit_time(sig, N, entry_t):
         if ny >= x:
             x += pd.Timedelta(days=1)
         return x.tz_convert("UTC")
+    if sig["exit"] == "ny16":
+        ny = t.tz_convert(NYZ); return (ny.normalize() + pd.Timedelta(hours=16)).tz_convert("UTC")
     if sig["exit"] == "ny12":
         ny = t.tz_convert(NYZ); x = ny.normalize() + pd.Timedelta(hours=12)
         if ny.hour >= 12:
@@ -420,7 +471,8 @@ def size_line(N, e, stp):
 
 
 def exit_text(sig):
-    t = {"ny12": "紐約 12:00（台灣 01:00，夏令 00:00）平倉", "ny1650": "紐約 16:50（台灣 05:50，夏令 04:50）前平倉，不留過夜（避開過夜費）"}.get(
+    t = {"ny12": "紐約 12:00（台灣 01:00，夏令 00:00）平倉", "ny1650": "紐約 16:50（台灣 05:50，夏令 04:50）前平倉，不留過夜（避開過夜費）",
+         "ny16": "紐約 16:00（台灣 05:00，夏令 04:00）平倉，不設停利"}.get(
         sig["exit"], "隔天台灣 08:00 平倉（週五改在美股收盤前）")
     extra = []
     if sig.get("tp"):
@@ -443,6 +495,10 @@ def signal_msg(S, sig, st):
     if sig.get("tp"):
         lines.append(f"停利：{e + s * sig['tp'] * risk:.{f}f}")
     lines += [f"出場：{exit_text(sig)}", size_line(N, e, stp)]
+    ext = (sig.get("ctx") or {}).get("ext")
+    if ext is not None:
+        tag = "1.5σ 以上，歷史最好的一組" if ext >= 1.5 else ("0.5–1.5σ，歷史最弱的一組（想降風險可半倉）" if ext >= 0.5 else "0.5σ 以內，一般")
+        lines.append(f"突破距離：超出噪音區間 {ext:.1f}σ（{tag}）；建議照規則全倉，不靠盤感加減碼")
     if N in NOTE:
         lines.append(NOTE[N])
     if S["kind"] == "brk":
